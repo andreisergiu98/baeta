@@ -2031,7 +2031,7 @@ __metadata:
     "@actions/github": "npm:^9.1.1"
     "@baeta/tsconfig": "workspace:^"
     "@baeta/workspace-config": "workspace:^"
-    "@inquirer/confirm": "npm:^6.3.5"
+    "@inquirer/confirm": "npm:^7.0.0"
     "@octokit/request-error": "npm:^7.1.2"
     "@types/node": "catalog:dev"
     "@types/yargs": "npm:^17.0.35"
@@ -6937,6 +6937,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@inquirer/ansi@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "@inquirer/ansi@npm:3.0.0"
+  checksum: 10c0/f693f7221c893f7b8527e75a18ecb7d1eb1b11233193aec46a2ce339dd1cc2f8c473cba4d352de8d0a14ec74760982430a8ce2511bfe5894d091c63969f8adc8
+  languageName: node
+  linkType: hard
+
 "@inquirer/checkbox@npm:^5.2.8":
   version: 5.2.8
   resolution: "@inquirer/checkbox@npm:5.2.8"
@@ -6969,6 +6976,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@inquirer/confirm@npm:^7.0.0":
+  version: 7.0.0
+  resolution: "@inquirer/confirm@npm:7.0.0"
+  dependencies:
+    "@inquirer/core": "npm:^13.0.0"
+    "@inquirer/type": "npm:5.0.0"
+  peerDependencies:
+    "@types/node": ">=18"
+  peerDependenciesMeta:
+    "@types/node":
+      optional: true
+  checksum: 10c0/4595a3567835b7f22844b64997eb74c5a52c30aaa68e43f331ad66275d3ded2c77ea96de0b9015eccd7eb6adf726a7bd7904b00cb6e91ecd92e65e13cb5d7863
+  languageName: node
+  linkType: hard
+
 "@inquirer/core@npm:^12.0.6":
   version: 12.0.6
   resolution: "@inquirer/core@npm:12.0.6"
@@ -6986,6 +7008,27 @@ __metadata:
     "@types/node":
       optional: true
   checksum: 10c0/1a967b2e0a4ae1b76e0d5e2cbe819eb509e5a2258f56fac2e35d38fb7ec5f755db5a4ef1e0b71e65f872a8d8ce1ac0694b8bf8c4a800b763878dca00028c2730
+  languageName: node
+  linkType: hard
+
+"@inquirer/core@npm:^13.0.0":
+  version: 13.0.0
+  resolution: "@inquirer/core@npm:13.0.0"
+  dependencies:
+    "@inquirer/ansi": "npm:^3.0.0"
+    "@inquirer/figures": "npm:^3.0.0"
+    "@inquirer/type": "npm:5.0.0"
+    cli-width: "npm:^4.1.0"
+    fast-string-width: "npm:^3.0.2"
+    fast-wrap-ansi: "npm:^0.2.0"
+    mute-stream: "npm:^4.0.0"
+    signal-exit: "npm:^4.1.0"
+  peerDependencies:
+    "@types/node": ">=18"
+  peerDependenciesMeta:
+    "@types/node":
+      optional: true
+  checksum: 10c0/6b29daa6ab3873f028789ec87c514b42e91331ce9703da139b1d7ae1f04de25311b68b68ef38f248aed4e92b19c19fd6f1da6ec5e994746c30c0e4364847cb59
   languageName: node
   linkType: hard
 
@@ -7054,6 +7097,13 @@ __metadata:
   version: 2.0.10
   resolution: "@inquirer/figures@npm:2.0.10"
   checksum: 10c0/62ffe3f935a8191a53ba7244dc9f18d40b229ea0ccbc718b48cc10a87d3970270ae7cd12abe968882df30ff866208a83fabb0ec4eb69d422b0a217593e6e194f
+  languageName: node
+  linkType: hard
+
+"@inquirer/figures@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "@inquirer/figures@npm:3.0.0"
+  checksum: 10c0/752469cc40c08cfe3a52075991adfccedac4fc45a026d0de0fa9dfbbb1d952c4d42a7e98281ecb34159351d0db54b721f64fef0716552edd45dcbab15de4c2b7
   languageName: node
   linkType: hard
 
@@ -7183,6 +7233,18 @@ __metadata:
     "@types/node":
       optional: true
   checksum: 10c0/381b1a1af19b70c6b870a551bc2c896984dc7c61ebcdec515d521f7d2e81d6fca2765cc8b302730e855d3d1d813ccaebf8f9539f55d51a106f99391f87889d8e
+  languageName: node
+  linkType: hard
+
+"@inquirer/type@npm:5.0.0":
+  version: 5.0.0
+  resolution: "@inquirer/type@npm:5.0.0"
+  peerDependencies:
+    "@types/node": ">=18"
+  peerDependenciesMeta:
+    "@types/node":
+      optional: true
+  checksum: 10c0/238ff0ec61cae2083de0780a0eadbf7e009a392d51614ea2c43f10192780d3cfc3ee0c80ac5e76aaccbc4eb9c40a98575bc2f965212f471c717d26b1228f5f50
   languageName: node
   linkType: hard
 
@@ -19431,6 +19493,13 @@ __metadata:
   version: 3.0.0
   resolution: "mute-stream@npm:3.0.0"
   checksum: 10c0/12cdb36a101694c7a6b296632e6d93a30b74401873cf7507c88861441a090c71c77a58f213acadad03bc0c8fa186639dec99d68a14497773a8744320c136e701
+  languageName: node
+  linkType: hard
+
+"mute-stream@npm:^4.0.0":
+  version: 4.0.0
+  resolution: "mute-stream@npm:4.0.0"
+  checksum: 10c0/2c7c9a3da0534ff74d335ed64f5d76165773504d6c8ad6237639cf90f42103ab80b578c54318d869f5ae8bc7e9e2a65f1c11597892946090835969f1a42543bb
   languageName: node
   linkType: hard
 

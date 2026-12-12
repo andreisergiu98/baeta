@@ -59,12 +59,12 @@
     "write:yoga:versions": "builder write-versions-manifest ./meta/yoga/package.json -o versions.yoga.json"
   },
   "dependencies": {
-    "@inquirer/input": "^5.1.9",
-    "@inquirer/select": "^5.2.8",
+    "@inquirer/input": "^5.2.2",
+    "@inquirer/select": "^5.3.2",
     "execa": "^10.2.1",
     "log-symbols": "^7.0.1",
     "semver": "^7.8.6",
-    "yargs": "^18.2.0"
+    "yargs": "^18.2.1"
   },
   "devDependencies": {
     "@baeta/builder": "workspace:^",

@@ -67,14 +67,14 @@
     "@baeta/tsconfig": "workspace:^",
     "@cloudflare/workers-types": "^5.20261209.1",
     "@types/node": "catalog:dev",
-    "graphql": "catalog:dev",
+    "graphql": "catalog:legacy",
     "typescript": "catalog:dev"
   },
   "peerDependencies": {
     "@baeta/cache-cloudflare": "workspace:^",
     "@baeta/subscriptions-cloudflare": "workspace:^",
     "@cloudflare/workers-types": "^5.0.0",
-    "graphql": "catalog:peer"
+    "graphql": "catalog:peerLegacy"
   },
   "peerDependenciesMeta": {
     "@baeta/cache-cloudflare": {

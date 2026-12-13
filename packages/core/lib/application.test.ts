@@ -8,6 +8,7 @@ import {
 	parse,
 	print,
 	subscribe,
+	versionInfo,
 } from 'graphql';
 import { type AppPlugin, createAppPluginId } from '../sdk/app-plugin.ts';
 import { createFieldBuilder } from '../sdk/field.ts';
@@ -305,7 +306,14 @@ test('createApplication parses default values with the implemented scalars', asy
 				__type: {
 					fields: [
 						{ args: [{ defaultValue: '"2020-01-01T00:00:00.000Z"' }] },
-						{ args: [{ defaultValue: '{since: "2020-01-01T00:00:00.000Z"}' }] },
+						{
+							args: [
+								{
+									defaultValue:
+										versionInfo.major >= 17 ? '{  }' : '{since: "2020-01-01T00:00:00.000Z"}',
+								},
+							],
+						},
 					],
 				},
 			},

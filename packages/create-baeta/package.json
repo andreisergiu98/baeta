@@ -60,8 +60,8 @@
     "write:yoga:versions": "builder package write-versions ./meta/yoga/package.json -o versions.yoga.json"
   },
   "dependencies": {
-    "@inquirer/input": "^5.2.2",
-    "@inquirer/select": "^5.3.2",
+    "@inquirer/input": "^6.0.0",
+    "@inquirer/select": "^6.0.0",
     "execa": "^10.2.1",
     "log-symbols": "^7.0.1",
     "semver": "^7.8.6",

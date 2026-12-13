@@ -36,8 +36,8 @@
     "@baeta/core": "workspace:^",
     "@baeta/directives": "workspace:^",
     "@baeta/errors": "workspace:^",
-    "@prisma/adapter-better-sqlite3": "^7.10.1",
-    "@prisma/client-runtime-utils": "^7.10.1",
+    "@prisma/adapter-better-sqlite3": "catalog:dev",
+    "@prisma/client-runtime-utils": "catalog:dev",
     "graphql": "catalog:dev",
     "graphql-scalars": "catalog:dev",
     "graphql-ws": "catalog:prod",
@@ -50,10 +50,10 @@
     "@baeta/plugin-prisma": "workspace:^",
     "@baeta/tsconfig": "workspace:^",
     "@faker-js/faker": "^10.6.0",
-    "@prisma/client": "^7.10.1",
+    "@prisma/client": "catalog:dev",
     "@types/node": "catalog:dev",
     "@types/ws": "catalog:dev",
-    "prisma": "^7.10.1",
+    "prisma": "catalog:dev",
     "typescript": "catalog:dev"
   },
   "prisma": {

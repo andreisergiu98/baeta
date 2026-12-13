@@ -32,8 +32,8 @@
     "types": "tsc --noEmit"
   },
   "dependencies": {
-    "@apollo/server": "^5.5.4",
-    "@as-integrations/express5": "^1.1.2",
+    "@apollo/server": "^6.0.0",
+    "@as-integrations/express5": "^2.0.0",
     "@baeta/core": "workspace:^",
     "@baeta/subscriptions-pubsub": "workspace:^",
     "body-parser": "^2.4.0",
@@ -47,7 +47,7 @@
   "devDependencies": {
     "@baeta/cli": "workspace:^",
     "@baeta/tsconfig": "workspace:^",
-    "@types/body-parser": "^1.19.6",
+    "@types/body-parser": "^2.2.0",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "catalog:dev",

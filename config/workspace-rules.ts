@@ -63,7 +63,7 @@ export const workspaceRules: WorkspaceRules = {
 	dependencies(manifests) {
 		const ranges = new Map<string, Map<string, string[]>>();
 		for (const manifest of manifests) {
-			if (manifest.name === LEGACY_GRAPHQL_WORKSPACE) {
+			if (LEGACY_GRAPHQL_WORKSPACES.includes(manifest.name)) {
 				continue;
 			}
 			for (const deps of [manifest.dependencies, manifest.devDependencies]) {
@@ -92,9 +92,13 @@ export const workspaceRules: WorkspaceRules = {
  */
 const SUPPORTED_NODE_VERSIONS = '^22.20.0 || ^24.0.0 || >=26.0.0';
 
-const LEGACY_GRAPHQL_PEER_VERSION = '^16.6.0';
+const LEGACY_GRAPHQL_PEER_VERSION = 'catalog:peerLegacy';
 
-const LEGACY_GRAPHQL_WORKSPACE = '@baeta/subscriptions-cloudflare';
+const LEGACY_GRAPHQL_WORKSPACES = [
+	'@baeta/subscriptions-cloudflare',
+	'@baeta/plugin-cloudflare',
+	'@baeta/examples-cloudflare-ws',
+];
 
 const SEPARATE_TYPESCRIPT_WORKSPACES = new Set([
 	'@baeta/api-docs',
@@ -185,7 +189,9 @@ function setPublicFields(manifest: WorkspaceManifest) {
 		setField(
 			manifest,
 			'peerDependencies.graphql',
-			manifest.name === LEGACY_GRAPHQL_WORKSPACE ? LEGACY_GRAPHQL_PEER_VERSION : 'catalog:peer',
+			LEGACY_GRAPHQL_WORKSPACES.includes(manifest.name)
+				? LEGACY_GRAPHQL_PEER_VERSION
+				: 'catalog:peer',
 		);
 	}
 }

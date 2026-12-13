@@ -52,7 +52,7 @@
     "@baeta/changelog": "workspace:^",
     "@baeta/tsconfig": "workspace:^",
     "@baeta/workspace-config": "workspace:^",
-    "@changesets/cli": "^2.31.1",
+    "@changesets/cli": "^3.1.0",
     "@types/node": "catalog:dev",
     "github-actions-workflow-builder": "^4.1.0",
     "husky": "^9.1.7",

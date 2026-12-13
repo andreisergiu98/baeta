@@ -1,4 +1,3 @@
-/* eslint-disable no-useless-assignment */
 import test, { randomUUID, sinon } from '@baeta/testing';
 import { MockCacheClient } from '../__test__/mock-client.ts';
 import { createCache } from './create-cache.ts';

@@ -1,9 +1,3 @@
 {
-  "recommendations": [
-    "arcanis.vscode-zipfs",
-    "dbaeumer.vscode-eslint",
-    "graphql.vscode-graphql",
-    "graphql.vscode-graphql-syntax",
-    "oxc.oxc-vscode"
-  ]
+  "recommendations": ["graphql.vscode-graphql", "graphql.vscode-graphql-syntax", "oxc.oxc-vscode"]
 }

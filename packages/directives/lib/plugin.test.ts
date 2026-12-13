@@ -217,7 +217,7 @@ test('aggregates errors from multiple directives', (t) => {
 	const result = run(schema, '{ value(a: 1, b: 2) }');
 
 	t.is(result.errors?.[0].extensions.code, BaetaErrorCode.AggregateError);
-	t.is((result.errors?.[0].extensions.errors as unknown[]).length, 2);
+	t.is((result.errors?.[0].extensions.errors as unknown[] | undefined)?.length, 2);
 });
 
 test('rejects invalid subscription arguments before subscribing', async (t) => {

@@ -11,7 +11,8 @@ import micromatch from 'micromatch';
 import { type MatchPattern, WatcherIgnore } from './watcher-ignore.ts';
 
 export { micromatch };
-export const isMatch = micromatch.isMatch;
+export const isMatch: typeof micromatch.isMatch = (str, pattern, options) =>
+	micromatch.isMatch(str, pattern, options);
 
 export type WatcherListener = (path: WatcherFile) => void;
 

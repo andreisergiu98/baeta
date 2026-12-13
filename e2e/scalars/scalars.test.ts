@@ -29,5 +29,5 @@ test('DateTime scalar serializes correctly', async (t) => {
 	t.is(result.data?.movie?.title, 'Inception');
 	t.truthy(result.data?.movie?.createdAt);
 	t.true(result.data?.movie?.createdAt instanceof Date);
-	t.is((result.data?.movie?.createdAt as Date).getFullYear(), 2010);
+	t.is((result.data?.movie?.createdAt as Date | undefined)?.getFullYear(), 2010);
 });

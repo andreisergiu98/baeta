@@ -9,7 +9,7 @@ import {
 	or,
 	startsWith,
 } from 'github-actions-workflow-builder/lib/expression';
-import { useCache, useChangesets, useUploadArtifact } from './_shared/actions.ts';
+import { useChangesets, useUploadArtifact } from './_shared/actions.ts';
 import { useBaetaBotToken } from './_shared/bot-token.ts';
 import { e2e } from './_shared/e2e.ts';
 import { createNodeVersion, setNodeBuildMatrix } from './_shared/node.ts';
@@ -78,14 +78,6 @@ export default createWorkflow(
 			setName('Check linting');
 			setTimeout(10);
 			add(setupNode());
-			add(
-				useCache({
-					stepName: 'Setup ESLint Cache',
-					paths: ['.cache/eslint'],
-					key: interpolate`eslint-${github.sha}`,
-					restoreKeys: ['eslint-'],
-				}),
-			);
 			run('pnpm check:linting');
 		});
 

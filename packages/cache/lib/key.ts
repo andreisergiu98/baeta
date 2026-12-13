@@ -25,7 +25,7 @@ export function buildQueryCacheKeyId(args: QueryArgs): QueryCacheKeyId {
 	return `id:${hash(args)}`;
 }
 
-export function buildQueryCacheIndexKeyId(index?: QueryIndex | undefined): QueryCacheIndexKeyId {
+export function buildQueryCacheIndexKeyId(index?: QueryIndex): QueryCacheIndexKeyId {
 	if (index == null) {
 		return 'idx:';
 	}

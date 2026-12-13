@@ -18,7 +18,7 @@ function handleGraphql(request: Request, _env: Env, ctx: ExecutionContext) {
 	const context: Context = {
 		userId: 'id-0',
 		executionCtx: ctx,
-		waitUntil: ctx.waitUntil,
+		waitUntil: (promise) => ctx.waitUntil(promise),
 	};
 	return yoga.fetch(request, context);
 }

@@ -85,6 +85,7 @@ export const stringValidation = {
 };
 
 function getLength(value: string) {
+	// oxlint-disable-next-line typescript/no-misused-spread
 	return [...value].length;
 }
 

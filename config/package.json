@@ -30,10 +30,17 @@
     ".": {
       "types": "./index.ts",
       "default": "./index.ts"
+    },
+    "./workspace-rules": {
+      "types": "./workspace-rules.ts",
+      "default": "./workspace-rules.ts"
     }
   },
   "scripts": {
     "types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@baeta/workspace": "workspace:^"
   },
   "devDependencies": {
     "@baeta/tsconfig": "workspace:^",

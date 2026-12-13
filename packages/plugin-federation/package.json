@@ -26,7 +26,8 @@
     "directory": "packages/plugin-federation"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "type": "module",
   "sideEffects": false,
@@ -47,13 +48,12 @@
     "access": "public"
   },
   "scripts": {
-    "build": "builder build",
-    "check:deps": "builder check-deps",
+    "build": "builder package build",
+    "check:deps": "builder package check-deps",
     "generate-specs": "node scripts/generate-specs.ts",
-    "postpack": "builder prepare --restore",
-    "prepack": "builder prepare",
-    "test": "builder test",
-    "test:circular": "builder test-circular",
+    "postpack": "builder package postpack",
+    "prepack": "builder package prepack",
+    "test": "builder package test",
     "types": "tsc --noEmit"
   },
   "dependencies": {
@@ -71,7 +71,7 @@
     "typescript": "catalog:dev"
   },
   "peerDependencies": {
-    "graphql": "^16.6.0 || ^17.0.0"
+    "graphql": "catalog:peer"
   },
   "ava": {
     "extensions": [

@@ -28,7 +28,6 @@
   "type": "module",
   "scripts": {
     "build": "baeta generate",
-    "prisma": "pnpify prisma",
     "start": "baeta generate --watch --run=\"node --watch --enable-source-maps --inspect src/app.ts\"",
     "types": "tsc --noEmit"
   },
@@ -52,11 +51,10 @@
     "@prisma/client": "^7.10.1",
     "@types/node": "catalog:dev",
     "@types/ws": "catalog:dev",
-    "@yarnpkg/pnpify": "^4.1.7",
     "prisma": "^7.10.1",
     "typescript": "catalog:dev"
   },
   "prisma": {
-    "seed": "yarn node ./src/lib/db/seed.ts"
+    "seed": "node ./src/lib/db/seed.ts"
   }
 }

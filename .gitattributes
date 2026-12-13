@@ -11,7 +11,7 @@ examples/**/__generated__/ linguist-generated
 examples/**/modules/*/typedef.ts linguist-generated
 examples/**/modules/index.ts linguist-generated
 
-# Hide .yarn and docs from language detection
-.yarn/** linguist-vendored
+# Hide the lockfile and docs from language detection
+pnpm-lock.yaml linguist-generated
 website/** linguist-documentation
 packages/*/CHANGELOG.md linguist-documentation

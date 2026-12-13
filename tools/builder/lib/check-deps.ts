@@ -1,8 +1,8 @@
 import fs, { glob } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { WorkspaceManifest } from '@baeta/workspace';
 import { ALLOWED_UNUSED_DEV_DEPS, PACKAGE_DEPENDENCY_OVERRIDES } from '@baeta/workspace-config';
 import * as ts from 'typescript';
-import type { Pkg } from './package-json-schema.ts';
 
 export interface CheckDepsIssue {
 	type:
@@ -134,7 +134,7 @@ function isTypesPackageUsed(
 }
 
 export function checkDependencies(
-	pkg: Pkg,
+	pkg: WorkspaceManifest,
 	sourceImports: Set<string>,
 	testImports: Set<string>,
 	hasNodeImport: boolean,

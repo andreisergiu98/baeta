@@ -31,27 +31,32 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
       - name: Setup Turbo Cache for build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/turbo
           key: turbo-build-24-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-build-24-${{ runner.os }}-
-      - run: yarn install --immutable
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
-      - run: yarn build
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
+      - run: pnpm build
       - name: Upload package dist
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -73,27 +78,32 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
       - name: Setup Turbo Cache for types
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/turbo
           key: turbo-types-24-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-types-24-${{ runner.os }}-
-      - run: yarn install --immutable
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
-      - run: yarn check:types
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
+      - run: pnpm check:types
   lint:
     name: Check linting
     runs-on: ubuntu-latest
@@ -108,27 +118,32 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
-      - run: yarn install --immutable
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
       - name: Setup ESLint Cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/eslint
           key: eslint-${{ github.sha }}
           restore-keys: eslint-
-      - run: yarn check:linting
+      - run: pnpm check:linting
   formatting:
     name: Check formatting
     runs-on: ubuntu-latest
@@ -143,21 +158,26 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
-      - run: yarn install --immutable
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
-      - run: yarn check:formatting
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
+      - run: pnpm check:formatting
   dependencies:
     name: Check dependencies
     runs-on: ubuntu-latest
@@ -172,27 +192,32 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
       - name: Setup Turbo Cache for deps
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/turbo
           key: turbo-deps-24-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-deps-24-${{ runner.os }}-
-      - run: yarn install --immutable
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
-      - run: yarn check:deps
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
+      - run: pnpm check:deps
   constraints:
     name: Check package constraints
     runs-on: ubuntu-latest
@@ -207,23 +232,28 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
-      - run: yarn install --immutable
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
-      - run: yarn check:constraints
-  yarn-dedupe:
-    name: Check yarn dedupe
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
+      - run: pnpm check:workspaces
+  dedupe:
+    name: Check duplicate dependencies
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -236,21 +266,26 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
-      - run: yarn install --immutable
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "1"
-      - run: yarn dedupe --check
+          PNPM_CONFIG_TRUST_LOCKFILE: "false"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
+      - run: pnpm dedupe --check
   build-examples:
     name: Check examples
     runs-on: ubuntu-latest
@@ -265,28 +300,33 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
       - name: Setup Turbo Cache for examples-build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/turbo
           key: turbo-examples-build-24-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-examples-build-24-${{ runner.os }}-
-      - run: yarn install --immutable
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
-      - run: yarn examples:build
-      - run: yarn examples:types
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
+      - run: pnpm examples:build
+      - run: pnpm examples:types
   tests:
     name: Check tests - Node ${{ matrix.node }}
     runs-on: ubuntu-latest
@@ -335,27 +375,32 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
       - name: Setup Turbo Cache for tests
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/turbo
           key: turbo-tests-${{ matrix.node }}-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-tests-${{ matrix.node }}-${{ runner.os }}-
-      - run: yarn install --immutable
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
-      - run: yarn check:tests
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
+      - run: pnpm check:tests
   e2e-node:
     name: Check e2e tests - Node ${{ matrix.node }}
     needs:
@@ -381,38 +426,42 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
       - name: Setup Turbo Cache for e2e-node
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/turbo
           key: turbo-e2e-node-${{ matrix.node }}-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-e2e-node-${{ matrix.node }}-${{ runner.os }}-
-      - run: yarn install --immutable
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
       - name: Download package dist
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: package-dist
           path: packages
-      - run: yarn builder use-dist
-      - run: yarn install --no-immutable
+      - run: pnpm builder project use-dist
+      - run: pnpm install --no-frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
-      - run: yarn check:e2e:setup
-      - run: yarn check:e2e:run
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - run: pnpm check:e2e:setup
+      - run: pnpm check:e2e:run
   e2e-graphql:
     name: Check e2e tests - GraphQL ${{ matrix.graphql }}
     needs:
@@ -436,16 +485,19 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
       - name: Setup Turbo Cache for e2e-graphql-${{ matrix.graphql }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -453,23 +505,24 @@ jobs:
           key: turbo-e2e-graphql-${{ matrix.graphql }}-24-${{ runner.os }}-${{ github.sha
             }}
           restore-keys: turbo-e2e-graphql-${{ matrix.graphql }}-24-${{ runner.os }}-
-      - run: yarn install --immutable
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
       - name: Download package dist
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: package-dist
           path: packages
-      - run: yarn builder use-dist
-      - run: yarn builder set-catalog graphql ${{ matrix.graphql }}
-      - run: yarn install --no-immutable
+      - run: pnpm builder project use-dist
+      - run: pnpm builder project set-catalog graphql ${{ matrix.graphql }}
+      - run: pnpm install --no-frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
-      - run: yarn check:e2e:setup
-      - run: yarn check:e2e:run
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - run: pnpm check:e2e:setup
+      - run: pnpm check:e2e:run
   e2e-platform:
     name: Check e2e tests - ${{ matrix.platform }}
     needs:
@@ -493,38 +546,42 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
       - name: Setup Turbo Cache for e2e-platform
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/turbo
           key: turbo-e2e-platform-26-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-e2e-platform-26-${{ runner.os }}-
-      - run: yarn install --immutable
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
       - name: Download package dist
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: package-dist
           path: packages
-      - run: yarn builder use-dist
-      - run: yarn install --no-immutable
+      - run: pnpm builder project use-dist
+      - run: pnpm install --no-frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
-      - run: yarn check:e2e:setup
-      - run: yarn check:e2e:run
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - run: pnpm check:e2e:setup
+      - run: pnpm check:e2e:run
   publish:
     name: Publish packages or open PR
     needs:
@@ -533,7 +590,7 @@ jobs:
       - lint
       - dependencies
       - constraints
-      - yarn-dedupe
+      - dedupe
       - tests
       - e2e-node
       - e2e-graphql
@@ -554,54 +611,59 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
       - name: Setup Turbo Cache for build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/turbo
           key: turbo-build-24-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-build-24-${{ runner.os }}-
-      - run: yarn install --immutable
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
       - name: Check branch tip
-        run: yarn builder check-branch-tip
+        run: pnpm builder release check-branch-tip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        id: step_7
+        id: step_9
       - name: Create Baeta Bot Token
-        if: ${{ fromJSON(steps.step_7.outputs.isTip) == true }}
+        if: ${{ fromJSON(steps.step_9.outputs.isTip) == true }}
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
         with:
           client-id: ${{ secrets.BAETA_BOT_CLIENT_ID }}
           private-key: ${{ secrets.BAETA_BOT_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.repository }}
-        id: step_8
+        id: step_10
       - name: Run @changesets/action
-        if: ${{ fromJSON(steps.step_7.outputs.isTip) == true }}
+        if: ${{ fromJSON(steps.step_9.outputs.isTip) == true }}
         uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d
         with:
-          publish: yarn builder release --ci --create-release --create-tags
-            --check-branch=${{ github.ref_name }} --verbose
-          version: yarn changeset version
+          publish: pnpm builder release publish --ci --create-release --create-tags
+            --check-branch=${{ github.ref_name }}
+          version: pnpm changeset version
           commit: "chore: publish packages"
           title: "chore: publish packages"
           prDraft: create
           commitMode: github-api
           createGithubReleases: false
         env:
-          GITHUB_TOKEN: ${{ steps.step_8.outputs.token }}
+          GITHUB_TOKEN: ${{ steps.step_10.outputs.token }}
           RELEASE_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     concurrency:
       group: publish-packages
@@ -618,7 +680,7 @@ jobs:
       - lint
       - dependencies
       - constraints
-      - yarn-dedupe
+      - dedupe
       - tests
       - e2e-node
       - e2e-graphql
@@ -638,26 +700,31 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
       - name: Setup Turbo Cache for build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .cache/turbo
           key: turbo-build-24-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-build-24-${{ runner.os }}-
-      - run: yarn install --immutable
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
       - name: Get PR number
         run: |-
           PR_NUMBER=$(gh pr list \
@@ -670,22 +737,19 @@ jobs:
         env:
           BRANCH: ${{ github.ref_name }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        id: step_7
+        id: step_9
       - name: Publish snapshot
-        if: ${{ (steps.step_7.outputs.pr != '') && (steps.step_7.outputs.pr != null) &&
+        if: ${{ (steps.step_9.outputs.pr != '') && (steps.step_9.outputs.pr != null) &&
           startsWith(github.event.inputs.tag, 'alpha') }}
-        run: >-
-          yarn changeset version --snapshot ${{ steps.step_7.outputs.pr }}
-
+        run: |-
+          pnpm changeset version --snapshot ${{ steps.step_9.outputs.pr }}
           if [[ `git status --porcelain` ]]; then
             echo "Changes detected, publishing snapshot"
           else
             echo "::error::No changesets detected, skipping snapshot"
             exit 1
           fi
-
-          yarn builder release --ci --tag=${{ github.event.inputs.tag }}
-          --verbose
+          pnpm builder release publish --ci --tag=${{ github.event.inputs.tag }}
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

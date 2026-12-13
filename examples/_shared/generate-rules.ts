@@ -32,7 +32,7 @@ const prismaDefaults: Partial<SyncRule> = {
 		},
 		{
 			file: 'prisma.config.ts',
-			replacements: [[`'yarn node ./lib/db/seed.ts'`, `'yarn node ./src/lib/db/seed.ts'`]],
+			replacements: [[`'node ./lib/db/seed.ts'`, `'node ./src/lib/db/seed.ts'`]],
 		},
 		{
 			file: '.gitignore',

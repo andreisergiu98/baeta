@@ -52,12 +52,10 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Get Yarn info
-        run: echo "version=$(yarn --version)" >> $GITHUB_OUTPUT
+      - name: Get pnpm info
+        run: echo "version=$(pnpm --version)" >> $GITHUB_OUTPUT
         id: step_6
       - name: Get Node.js info
         run: echo "version=$(node --version | sed 's/^v//')" >> $GITHUB_OUTPUT
@@ -109,7 +107,7 @@ jobs:
           runuser -u ubuntu -- install-tool node ${{
           steps.step_7.outputs.version }}
 
-          runuser -u ubuntu -- install-tool yarn ${{
+          runuser -u ubuntu -- install-tool pnpm ${{
           steps.step_6.outputs.version }}
 
           exec runuser -u ubuntu --preserve-environment renovate
@@ -129,7 +127,7 @@ jobs:
           RENOVATE_REPOSITORY_CACHE: ${{ github.event.inputs.cache }}
           RENOVATE_PLATFORM_COMMIT: enabled
           RENOVATE_REPOSITORIES: ${{ github.repository }}
-          RENOVATE_ALLOWED_COMMANDS: '["^yarn install --immutable$","^yarn actions:build$"]'
+          RENOVATE_ALLOWED_COMMANDS: '["^pnpm install --frozen-lockfile$","^pnpm actions:build$"]'
           LOG_LEVEL: ${{ github.event.inputs.logLevel }}
           NODE_OPTIONS: --max-old-space-size=4096
       - name: Upload Renovate repository cache

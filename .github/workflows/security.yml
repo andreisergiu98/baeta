@@ -28,16 +28,10 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
       - run: npm install -g sfw@2.0.4
-      - run: sfw yarn install --immutable
-      - name: Run yarn lockfile-lint --path yarn.lock
-        run: yarn lockfile-lint --path yarn.lock --type yarn --validate-integrity
-          --allowed-hosts npm yarn --validate-package-names --allowed-schemes
-          "npm:" "workspace:" "patch:"
+      - run: sfw pnpm install --frozen-lockfile
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

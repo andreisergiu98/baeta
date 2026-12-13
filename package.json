@@ -24,36 +24,26 @@
     "type": "git",
     "url": "git+https://github.com/andreisergiu98/baeta.git"
   },
-  "workspaces": [
-    "config",
-    "website",
-    "packages/*",
-    "tests/*",
-    "tools/*",
-    "examples/*",
-    "packages/create-baeta/meta/*",
-    "e2e/*"
-  ],
   "type": "module",
   "scripts": {
     "actions:build": "github-actions-workflow-builder --cleanup --directory .github/workflows-src",
     "actions:check": "github-actions-workflow-builder --cleanup --check --directory .github/workflows-src",
     "build": "turbo build --filter='!./examples/*' --filter='!./website' --filter='!./packages/create-baeta/meta/*'",
-    "check:constraints": "yarn constraints",
     "check:deps": "turbo check:deps",
-    "check:e2e": "yarn check:e2e:setup && yarn check:e2e:run",
+    "check:e2e": "pnpm check:e2e:setup && pnpm check:e2e:run",
     "check:e2e:run": "turbo e2e --filter='./e2e/*' --filter='./packages/*'",
-    "check:e2e:setup": "git clean -fdX ./e2e >/dev/null && builder generate ./e2e/_shared/generate-rules.ts",
+    "check:e2e:setup": "git clean -fdX -e '!node_modules' ./e2e >/dev/null && builder project generate ./e2e/_shared/generate-rules.ts",
     "check:formatting": "oxfmt --check",
     "check:linting": "eslint --flag unstable_native_nodejs_ts_config --cache --cache-location .cache/eslint .",
     "check:tests": "turbo test",
-    "check:types": "turbo types --filter='!./examples/*' && yarn tsc --noEmit",
-    "docs:build": "yarn workspace @baeta/website build",
-    "docs:dev": "yarn workspace @baeta/website start",
-    "docs:generate": "yarn workspace @baeta/website write-api",
-    "examples:build": "yarn workspaces foreach -Wp --from '@baeta/examples*' run build",
-    "examples:sync": "builder generate ./examples/_shared/generate-rules.ts && yarn examples:build",
-    "examples:types": "yarn workspaces foreach -Wp --from '@baeta/examples*' run types",
+    "check:types": "turbo types --filter='!./examples/*' && tsc --noEmit",
+    "check:workspaces": "builder project check",
+    "docs:build": "pnpm --filter @baeta/website build",
+    "docs:dev": "pnpm --filter @baeta/website start",
+    "docs:generate": "pnpm --filter @baeta/website write-api",
+    "examples:build": "pnpm --parallel --filter '@baeta/examples*' run build",
+    "examples:sync": "builder project generate ./examples/_shared/generate-rules.ts && pnpm examples:build",
+    "examples:types": "pnpm --parallel --filter '@baeta/examples*' run types",
     "precommit": "lint-staged -c .lintstagedrc.js",
     "prepare": "husky"
   },
@@ -69,8 +59,6 @@
     "@types/node": "catalog:dev",
     "@typescript-eslint/parser": "^8.72.1",
     "@typescript-eslint/utils": "^8.72.1",
-    "@yarnpkg/sdks": "^3.3.1",
-    "@yarnpkg/types": "^4.0.1",
     "eslint": "^10.14.0",
     "eslint-import-resolver-typescript": "^4.4.5",
     "eslint-plugin-import-x": "^4.18.0",
@@ -82,19 +70,10 @@
     "husky": "^9.1.7",
     "jsonc-eslint-parser": "^3.3.0",
     "lint-staged": "^17.6.0",
-    "lockfile-lint": "^5.1.0",
     "oxfmt": "^0.77.0",
     "turbo": "^2.11.10",
     "typescript": "catalog:dev",
     "typescript-eslint": "^8.72.1"
   },
-  "dependenciesMeta": {
-    "@apollo/rover@0.41.0": {
-      "unplugged": true
-    }
-  },
-  "resolutions": {
-    "@yarnpkg/core@npm:^4.9.1": "npm:4.9.1"
-  },
-  "packageManager": "yarn@4.18.1+sha512.b2e1e7524f654f2749d32b4ebcb4622473cb5bcbc485df2007e12a154e50162a4d795526768bc5f5b8f81717bfd79deb2472813d86fb5ae2eb551fa9c872b08f"
+  "packageManager": "pnpm@12.25.1+sha512.a6c677d7034d3d79af136f33db33cd6d4133d73fa565a06bd64a8f096d2537dd87a08d68e18ff377771ff51c18e2ec31be03b44670eb19e241890eae3aed016a"
 }

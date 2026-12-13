@@ -1,58 +1,58 @@
-#! /usr/bin/env node
+import { defineCommand, runMain } from 'citty';
 
-import symbols from 'log-symbols';
-import yargs from 'yargs';
-import { hideBin } from 'yargs/helpers';
-import { buildCommand } from './commands/build.ts';
-import { checkBranchTipCommand } from './commands/check-branch-tip.ts';
-import { checkDepsCommand } from './commands/check-deps.ts';
-import { checkTsconfigCommand } from './commands/check-tsconfig.ts';
-import { generateCommand } from './commands/generate.ts';
-import { prepareCommand } from './commands/prepare.ts';
-import { printTagCommand } from './commands/print-tag.ts';
-import { releaseCommand } from './commands/release.ts';
-import { setCatalogCommand } from './commands/set-catalog.ts';
-import { testCommand } from './commands/test.ts';
-import { useDist } from './commands/use-dist.ts';
-import { writeVersionsManifestCommand } from './commands/write-versions-manifest.ts';
+const main = defineCommand({
+	meta: {
+		name: 'builder',
+		description: 'Build, check and release Baeta workspaces',
+	},
+	subCommands: {
+		package: defineCommand({
+			meta: {
+				name: 'package',
+				description: 'Commands for the package in the current directory',
+			},
+			subCommands: {
+				build: () => import('./commands/package/build.ts').then((m) => m.buildCommand),
+				'check-deps': () =>
+					import('./commands/package/check-deps.ts').then((m) => m.checkDepsCommand),
+				prepack: () => import('./commands/package/pack.ts').then((m) => m.prepackCommand),
+				postpack: () => import('./commands/package/pack.ts').then((m) => m.postpackCommand),
+				test: () => import('./commands/package/test.ts').then((m) => m.testCommand),
+				'write-versions': () =>
+					import('./commands/package/write-versions.ts').then((m) => m.writeVersionsCommand),
+			},
+		}),
+		project: defineCommand({
+			meta: {
+				name: 'project',
+				description: 'Commands for all workspaces of the project',
+			},
+			subCommands: {
+				check: () => import('./commands/project/check.ts').then((m) => m.checkCommand),
+				generate: () => import('./commands/project/generate.ts').then((m) => m.generateCommand),
+				'set-catalog': () =>
+					import('./commands/project/set-catalog.ts').then((m) => m.setCatalogCommand),
+				'use-dist': () => import('./commands/project/use-dist.ts').then((m) => m.useDistCommand),
+			},
+		}),
+		release: defineCommand({
+			meta: {
+				name: 'release',
+				description: 'Commands for publishing releases from CI',
+			},
+			subCommands: {
+				publish: () => import('./commands/release/publish.ts').then((m) => m.publishCommand),
+				'check-branch-tip': () =>
+					import('./commands/release/check-branch-tip.ts').then((m) => m.checkBranchTipCommand),
+			},
+		}),
+	},
+});
 
 export async function run() {
-	const argv = hideBin(process.argv);
-	await yargs(argv)
-		.scriptName('builder')
-		.option('verbose', {
-			describe: 'Show stack traces and verbose error output',
-			type: 'boolean',
-			default: false,
-			global: true,
-		})
-		.command(buildCommand)
-		.command(checkBranchTipCommand)
-		.command(checkDepsCommand)
-		.command(checkTsconfigCommand)
-		.command(generateCommand)
-		.command(prepareCommand)
-		.command(printTagCommand)
-		.command(releaseCommand)
-		.command(setCatalogCommand)
-		.command(testCommand)
-		.command(useDist)
-		.command(writeVersionsManifestCommand)
-		.fail((msg, err, yargs) => {
-			if (err) {
-				yargs.showHelp();
-				console.error(`\n${symbols.error} ${err.message}`);
-				if (argv.includes('--verbose') || argv.includes('--verbose=true')) {
-					console.error(err);
-				}
-			} else {
-				yargs.showHelp();
-				console.error(`\n${symbols.error} ${msg}`);
-			}
-			process.exit(1);
-		})
-		.demandCommand()
-		.help()
-		.version(false)
-		.parseAsync();
+	if (process.argv[2] === 'complete') {
+		const { default: tab } = await import('@bomb.sh/tab/citty');
+		await tab(main);
+	}
+	await runMain(main);
 }

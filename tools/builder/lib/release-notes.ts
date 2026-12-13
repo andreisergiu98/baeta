@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import * as github from '@actions/github';
+import type { PublicWorkspacePackage } from '@baeta/workspace';
 import { PACKAGES_WITH_FIXED_VERSIONS } from '@baeta/workspace-config';
 import { RequestError } from '@octokit/request-error';
 import { getChangelogEntry } from './changelog.ts';
-import type { PublicWorkspacePackage } from './workspace.ts';
 
 interface CreateReleaseNotesOptions {
 	githubToken: string;

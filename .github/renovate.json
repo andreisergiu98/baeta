@@ -10,7 +10,7 @@
   "schedule": ["after 12pm"],
   "minimumReleaseAge": "3 days",
   "prConcurrentLimit": 25,
-  "postUpdateOptions": ["yarnDedupeHighest"],
+  "postUpdateOptions": ["pnpmDedupe"],
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": ["after 12pm on monday"],
@@ -39,7 +39,7 @@
       "allowedVersions": "<23"
     },
     {
-      "matchPackageNames": ["actions/node-versions", "@yarnpkg/core"],
+      "matchPackageNames": ["actions/node-versions"],
       "enabled": false
     },
     {
@@ -57,7 +57,7 @@
       "matchFileNames": [".github/workflows-src/_shared/actions.ts"],
       "groupName": "github actions",
       "postUpgradeTasks": {
-        "commands": ["yarn install --immutable", "yarn actions:build"],
+        "commands": ["pnpm install --frozen-lockfile", "pnpm actions:build"],
         "fileFilters": [".github/workflows/**", ".github/workflows-src/_shared/actions.ts"],
         "executionMode": "branch"
       }

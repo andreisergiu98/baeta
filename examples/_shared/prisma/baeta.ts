@@ -10,7 +10,7 @@ export default defineConfig({
 	plugins: [
 		prismaPlugin({
 			prismaSchema: 'schema.prisma',
-			generateCommand: 'yarn prisma generate',
+			generateCommand: 'pnpm prisma generate',
 			generatedSchemaPath: '__generated__/prisma/schema.prisma',
 		}),
 		directivesPlugin(),

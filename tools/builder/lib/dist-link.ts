@@ -2,9 +2,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
 	getPublicWorkspacePackages,
+	loadWorkspaceManifest,
 	loadWorkspaceProject,
 	type PublicWorkspacePackage,
-} from './workspace.ts';
+} from '@baeta/workspace';
 
 const manifestPath = path.join(process.cwd(), '.dist-link.json');
 
@@ -23,7 +24,7 @@ function fileExists(file: string): Promise<boolean> {
 async function applyDistLink(pkg: PublicWorkspacePackage): Promise<Backup | null> {
 	const file = path.join(pkg.dir, 'package.json');
 	const original = await fs.readFile(file, 'utf-8');
-	const manifest = JSON.parse(original);
+	const manifest = await loadWorkspaceManifest(file, { mode: 'strict' });
 	if (manifest.publishConfig?.exports == null) {
 		return null;
 	}

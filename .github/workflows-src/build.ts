@@ -55,7 +55,7 @@ export default createWorkflow(
 			setName('Check build');
 			setTimeout(10);
 			add(setupNode({ turboCache: turboCaches.build }));
-			run('yarn build');
+			run('pnpm build');
 			add(
 				useUploadArtifact({
 					stepName: 'Upload package dist',
@@ -71,7 +71,7 @@ export default createWorkflow(
 			setName('Check types');
 			setTimeout(10);
 			add(setupNode({ turboCache: turboCaches.types }));
-			run('yarn check:types');
+			run('pnpm check:types');
 		});
 
 		const lintJob = addJob('lint', ({ setName, setTimeout, add, run }) => {
@@ -86,43 +86,43 @@ export default createWorkflow(
 					restoreKeys: ['eslint-'],
 				}),
 			);
-			run('yarn check:linting');
+			run('pnpm check:linting');
 		});
 
 		addJob('formatting', ({ setName, setTimeout, add, run }) => {
 			setName('Check formatting');
 			setTimeout(10);
 			add(setupNode());
-			run('yarn check:formatting');
+			run('pnpm check:formatting');
 		});
 
 		const depsJob = addJob('dependencies', ({ setName, setTimeout, add, run }) => {
 			setName('Check dependencies');
 			setTimeout(10);
 			add(setupNode({ turboCache: turboCaches.deps }));
-			run('yarn check:deps');
+			run('pnpm check:deps');
 		});
 
 		const constraintsJob = addJob('constraints', ({ setName, setTimeout, add, run }) => {
 			setName('Check package constraints');
 			setTimeout(10);
 			add(setupNode());
-			run('yarn check:constraints');
+			run('pnpm check:workspaces');
 		});
 
-		const lockfileJob = addJob('yarn-dedupe', ({ setName, setTimeout, add, run }) => {
-			setName('Check yarn dedupe');
+		const lockfileJob = addJob('dedupe', ({ setName, setTimeout, add, run }) => {
+			setName('Check duplicate dependencies');
 			setTimeout(10);
-			add(setupNode({ enableYarnHardenedMode: true }));
-			run('yarn dedupe --check');
+			add(setupNode({ verifyLockfile: true }));
+			run('pnpm dedupe --check');
 		});
 
 		const buildExamplesJob = addJob('build-examples', ({ setName, setTimeout, add, run }) => {
 			setName('Check examples');
 			setTimeout(10);
 			add(setupNode({ turboCache: turboCaches.examples }));
-			run('yarn examples:build');
-			run('yarn examples:types');
+			run('pnpm examples:build');
+			run('pnpm examples:types');
 		});
 
 		const testsJob = addJob('tests', ({ setName, setTimeout, add, run }) => {
@@ -141,7 +141,7 @@ export default createWorkflow(
 			add(valkeyService(65534));
 			add(redisHttpService(60080));
 			add(setupNode({ node: matrix, turboCache: turboCaches.tests }));
-			run('yarn check:tests');
+			run('pnpm check:tests');
 		});
 
 		const e2eNodeJob = addJob('e2e-node', ({ setName, setTimeout, add }) => {
@@ -253,7 +253,7 @@ export default createWorkflow(
 
 							const branchTip = run<{ isTip: boolean }>(
 								'Check branch tip',
-								'yarn builder check-branch-tip',
+								'pnpm builder release check-branch-tip',
 								{
 									env: {
 										GITHUB_TOKEN: secrets.GITHUB_TOKEN,
@@ -267,8 +267,8 @@ export default createWorkflow(
 								add(
 									useChangesets({
 										publishCommand:
-											'yarn builder release --ci --create-release --create-tags --check-branch=${{ github.ref_name }} --verbose',
-										versionCommand: 'yarn changeset version',
+											'pnpm builder release publish --ci --create-release --create-tags --check-branch=${{ github.ref_name }}',
+										versionCommand: 'pnpm changeset version',
 										commitMessage: 'chore: publish packages',
 										prTitle: 'chore: publish packages',
 										prDraft: 'create',
@@ -340,14 +340,14 @@ export default createWorkflow(
 									'Publish snapshot',
 									joinStrings(
 										[
-											interpolate`yarn changeset version --snapshot ${prIdJob.outputs.pr}`,
+											interpolate`pnpm changeset version --snapshot ${prIdJob.outputs.pr}`,
 											'if [[ `git status --porcelain` ]]; then',
 											`  echo "Changes detected, publishing snapshot"`,
 											'else',
 											'  echo "::error::No changesets detected, skipping snapshot"',
 											'  exit 1',
 											'fi',
-											interpolate`yarn builder release --ci --tag=${event.inputs.tag} --verbose`,
+											interpolate`pnpm builder release publish --ci --tag=${event.inputs.tag}`,
 										],
 										'\n',
 									),

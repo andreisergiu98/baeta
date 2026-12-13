@@ -8,17 +8,8 @@
 .AppleDouble
 .LSOverride
 
-### yarn ###
+### pnpm ###
 node_modules
-.yarn/*
-!.yarn/releases
-!.yarn/patches
-!.yarn/plugins
-!.yarn/sdks
-!.yarn/versions
-.pnp.*
-yarn-debug.log*
-yarn-error.log*
 
 ### build ###
 dist

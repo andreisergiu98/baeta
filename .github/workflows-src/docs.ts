@@ -8,10 +8,10 @@ export default createWorkflow(({ setWorkflowName, setConcurrency, addTrigger, ad
 	setWorkflowName('Build website');
 	addTrigger('push', {
 		branches: ['main'],
-		paths: ['website/**', 'yarn.lock'],
+		paths: ['website/**', 'pnpm-lock.yaml'],
 	});
 	addTrigger('pull_request', {
-		paths: ['website/**', 'yarn.lock'],
+		paths: ['website/**', 'pnpm-lock.yaml'],
 	});
 	addTrigger('workflow_dispatch');
 
@@ -53,7 +53,7 @@ function buildWebsite(withRelease: boolean): Steps {
 				pages: 'write',
 				deployments: 'write',
 			});
-			add(setupNode({ enableYarnHardenedMode: true }));
+			add(setupNode({ verifyLockfile: true }));
 		} else {
 			setName('Build website');
 			setPermissions({
@@ -62,7 +62,7 @@ function buildWebsite(withRelease: boolean): Steps {
 			add(setupNode());
 		}
 
-		run('yarn docs:build');
+		run('pnpm docs:build');
 
 		if (withRelease) {
 			add(

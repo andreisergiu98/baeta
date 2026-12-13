@@ -27,7 +27,8 @@
   },
   "bin": "dist/cli.js",
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "type": "module",
   "sideEffects": false,
@@ -48,15 +49,15 @@
     "access": "public"
   },
   "scripts": {
-    "build": "yarn prebuild && builder build",
-    "check:deps": "builder check-deps",
-    "postpack": "builder prepare --restore",
-    "prebuild": "yarn write:apollo:versions && yarn write:yoga:versions",
-    "prepack": "builder prepare",
-    "test": "builder test",
-    "types": "yarn prebuild && tsc --noEmit",
-    "write:apollo:versions": "builder write-versions-manifest ./meta/apollo/package.json -o versions.apollo.json",
-    "write:yoga:versions": "builder write-versions-manifest ./meta/yoga/package.json -o versions.yoga.json"
+    "build": "builder package build",
+    "check:deps": "builder package check-deps",
+    "postpack": "builder package postpack",
+    "prebuild": "pnpm write:apollo:versions && pnpm write:yoga:versions",
+    "prepack": "builder package prepack",
+    "test": "builder package test",
+    "types": "pnpm prebuild && tsc --noEmit",
+    "write:apollo:versions": "builder package write-versions ./meta/apollo/package.json -o versions.apollo.json",
+    "write:yoga:versions": "builder package write-versions ./meta/yoga/package.json -o versions.yoga.json"
   },
   "dependencies": {
     "@inquirer/input": "^5.1.9",

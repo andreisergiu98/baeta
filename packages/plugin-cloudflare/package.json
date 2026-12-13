@@ -26,7 +26,8 @@
     "directory": "packages/plugin-cloudflare"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "type": "module",
   "sideEffects": false,
@@ -47,11 +48,11 @@
     "access": "public"
   },
   "scripts": {
-    "build": "builder build",
-    "check:deps": "builder check-deps",
-    "postpack": "builder prepare --restore",
-    "prepack": "builder prepare",
-    "test": "builder test",
+    "build": "builder package build",
+    "check:deps": "builder package check-deps",
+    "postpack": "builder package postpack",
+    "prepack": "builder package prepack",
+    "test": "builder package test",
     "types": "tsc --noEmit"
   },
   "dependencies": {
@@ -73,7 +74,7 @@
     "@baeta/cache-cloudflare": "workspace:^",
     "@baeta/subscriptions-cloudflare": "workspace:^",
     "@cloudflare/workers-types": "^5.0.0",
-    "graphql": "^16.6.0 || ^17.0.0"
+    "graphql": "catalog:peer"
   },
   "peerDependenciesMeta": {
     "@baeta/cache-cloudflare": {

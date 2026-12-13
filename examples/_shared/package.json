@@ -27,11 +27,11 @@
   },
   "type": "module",
   "scripts": {
-    "build": "yarn build:base && yarn build:prisma && yarn build:subscriptions",
+    "build": "pnpm build:base && pnpm build:prisma && pnpm build:subscriptions",
     "build:base": "cd base && baeta generate",
     "build:prisma": "cd prisma && baeta generate",
     "build:subscriptions": "cd subscriptions && baeta generate",
-    "prisma": "cd prisma && pnpify prisma",
+    "prisma": "cd prisma && prisma",
     "types": "tsc --noEmit"
   },
   "dependencies": {
@@ -56,7 +56,6 @@
     "@faker-js/faker": "^10.6.0",
     "@types/node": "catalog:dev",
     "@types/ws": "catalog:dev",
-    "@yarnpkg/pnpify": "^4.1.7",
     "prisma": "^7.10.1",
     "typescript": "catalog:dev"
   }

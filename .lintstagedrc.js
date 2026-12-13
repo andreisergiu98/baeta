@@ -6,5 +6,5 @@
  */
 export default {
 	'*': 'oxfmt --no-error-on-unmatched-pattern',
-	'.github/{workflows,workflows-src}/**': () => 'yarn actions:check',
+	'.github/{workflows,workflows-src}/**': () => 'pnpm actions:check',
 };

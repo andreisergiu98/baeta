@@ -2,7 +2,7 @@ import { type JobReference, type Steps } from 'github-actions-workflow-builder';
 import { interpolate, type Expression } from 'github-actions-workflow-builder/lib/expression';
 import { useDownloadArtifact } from './actions.ts';
 import type { NodeVersion } from './node.ts';
-import { setupNode, yarnInstall } from './setup.ts';
+import { pnpmInstall, setupNode } from './setup.ts';
 
 export function e2e(options: {
 	buildJob: JobReference<void>;
@@ -28,13 +28,13 @@ export function e2e(options: {
 			}),
 		);
 
-		run('yarn builder use-dist');
+		run('pnpm builder project use-dist');
 		if (options.graphql) {
-			run(interpolate`yarn builder set-catalog graphql ${options.graphql}`);
+			run(interpolate`pnpm builder project set-catalog graphql ${options.graphql}`);
 		}
-		add(yarnInstall({ disableImmutableInstall: true }));
+		add(pnpmInstall({ allowLockfileUpdate: true }));
 
-		run('yarn check:e2e:setup');
-		run('yarn check:e2e:run');
+		run('pnpm check:e2e:setup');
+		run('pnpm check:e2e:run');
 	};
 }

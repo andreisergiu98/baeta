@@ -1,6 +1,6 @@
 import createWorkflow from 'github-actions-workflow-builder';
 import { github } from 'github-actions-workflow-builder/context';
-import { interpolate, joinStrings } from 'github-actions-workflow-builder/lib/expression';
+import { interpolate } from 'github-actions-workflow-builder/lib/expression';
 import { setupNode } from './_shared/setup.ts';
 
 export default createWorkflow(
@@ -29,22 +29,7 @@ export default createWorkflow(
 			setTimeout(10);
 			add(setupNode({ skipInstall: true }));
 			run('npm install -g sfw@2.0.4');
-			run('sfw yarn install --immutable');
-			run(
-				'Run yarn lockfile-lint --path yarn.lock',
-				joinStrings(
-					[
-						'yarn lockfile-lint',
-						'--path yarn.lock',
-						'--type yarn',
-						'--validate-integrity',
-						'--allowed-hosts npm yarn',
-						'--validate-package-names',
-						'--allowed-schemes "npm:" "workspace:" "patch:"',
-					],
-					' ',
-				),
-			);
+			run('sfw pnpm install --frozen-lockfile');
 		});
 	},
 );

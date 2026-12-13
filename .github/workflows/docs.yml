@@ -10,11 +10,11 @@ on:
       - main
     paths:
       - website/**
-      - yarn.lock
+      - pnpm-lock.yaml
   pull_request:
     paths:
       - website/**
-      - yarn.lock
+      - pnpm-lock.yaml
   workflow_dispatch: null
 jobs:
   build:
@@ -33,21 +33,26 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
-      - run: yarn install --immutable
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "0"
-      - run: yarn docs:build
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
+      - run: pnpm docs:build
     permissions:
       contents: read
   release:
@@ -66,21 +71,26 @@ jobs:
           check-latest: true
           package-manager-cache: false
       - name: Enable Corepack
-        run: |-
-          npm uninstall -g yarn || true
-          corepack enable
+        run: corepack enable
         shell: bash
-      - name: Setup Yarn Cache
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          path: .yarn/cache
-          key: yarn-cache-v2-${{ runner.os }}-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: yarn-cache-v2-${{ runner.os }}-
-      - run: yarn install --immutable
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
+      - run: pnpm install --frozen-lockfile
         env:
-          YARN_ENABLE_GLOBAL_CACHE: "false"
-          YARN_ENABLE_HARDENED_MODE: "1"
-      - run: yarn docs:build
+          PNPM_CONFIG_TRUST_LOCKFILE: "false"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
+      - run: pnpm docs:build
       - name: Deploy website
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453
         with:

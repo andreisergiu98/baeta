@@ -21,7 +21,7 @@ import {
 import { useBaetaBotToken } from './_shared/bot-token.ts';
 import { setupNode } from './_shared/setup.ts';
 
-const allowedCommands = ['^yarn install --immutable$', '^yarn actions:build$'];
+const allowedCommands = ['^pnpm install --frozen-lockfile$', '^pnpm actions:build$'];
 
 const renovateCacheDir = '/tmp/renovate/cache';
 const renovateCacheKey = 'renovate-cache-v2';
@@ -81,9 +81,9 @@ export default createWorkflow(
 				}),
 			);
 
-			const { outputs: yarnInfo } = run<{ version: string }>(
-				'Get Yarn info',
-				joinStrings([`echo "version=$(yarn --version)" >> $GITHUB_OUTPUT`], '\n'),
+			const { outputs: pnpmInfo } = run<{ version: string }>(
+				'Get pnpm info',
+				joinStrings([`echo "version=$(pnpm --version)" >> $GITHUB_OUTPUT`], '\n'),
 			);
 
 			const { outputs: nodeInfo } = run<{ version: string }>(
@@ -143,7 +143,7 @@ export default createWorkflow(
 				run('Fix-up Renovate cache permissions', 'sudo chown -R 12021:0 /tmp/renovate/ || true');
 			});
 
-			run('Write Renovate entrypoint', makeEntrypointScript(nodeInfo.version, yarnInfo.version), {
+			run('Write Renovate entrypoint', makeEntrypointScript(nodeInfo.version, pnpmInfo.version), {
 				shell: 'bash',
 			});
 			add(
@@ -187,7 +187,7 @@ export default createWorkflow(
 
 function makeEntrypointScript(
 	nodeVersion: string | Expression<string>,
-	yarnVersion: string | Expression<string>,
+	pnpmVersion: string | Expression<string>,
 ): Expression<string> {
 	return joinStrings(
 		[
@@ -195,7 +195,7 @@ function makeEntrypointScript(
 			`#!/bin/bash`,
 			`set -e`,
 			interpolate`runuser -u ubuntu -- install-tool node ${nodeVersion}`,
-			interpolate`runuser -u ubuntu -- install-tool yarn ${yarnVersion}`,
+			interpolate`runuser -u ubuntu -- install-tool pnpm ${pnpmVersion}`,
 			`exec runuser -u ubuntu --preserve-environment renovate`,
 			`EOF`,
 			`chmod +x /tmp/renovate-entrypoint.sh`,

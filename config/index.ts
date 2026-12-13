@@ -1,16 +1,5 @@
 import changesetConfig from '../.changeset/config.json' with { type: 'json' };
 
-/**
- * Supported Node.js versions for Baeta packages.
- */
-export const SUPPORTED_NODE_VERSIONS = '^22.20.0 || ^24.0.0 || >=26.0.0';
-
-/**
- * We use constraints until peer dependencies are supported by yarn catalog.
- */
-export const GRAPHQL_PEER_VERSION = '^16.6.0 || ^17.0.0';
-export const LEGACY_GRAPHQL_PEER_VERSION = '^16.6.0';
-
 /*
  * tsdown defaults for packages that require building.
  */
@@ -21,21 +10,9 @@ export const BUILD_DEFAULTS = {
 	sourcemap: true,
 	fixedExtension: false,
 	outDir: 'dist',
+	publint: { strict: true },
+	attw: { level: 'error' },
 } as const;
-
-/**
- * Packages that diverge too much from default tsconfig and should be skipped.
- */
-export const SKIP_TSCONFIG_CHECK = new Set([
-	'baeta',
-	'@baeta/website',
-	'@baeta/tsconfig',
-	'@baeta/examples-federation-supergraph',
-	'@baeta/template-apollo',
-	'@baeta/template-yoga',
-	'@baeta/examples-cloudflare',
-	'@baeta/examples-cloudflare-ws',
-]);
 
 /**
  * Dev dependencies that are allowed to be unused in the codebase, as they are only used in tests or build scripts.

@@ -31,6 +31,10 @@ async function waitForFile(path: string, timeoutMs = 30_000): Promise<void> {
 	throw new Error(`Timed out waiting for file: ${path}`);
 }
 
+function exitedFromSigterm(result: { exitCode?: number; signal?: string }) {
+	return result.exitCode === SIGTERM_EXIT || result.signal === 'SIGTERM';
+}
+
 function killProc(proc: { pid?: number; kill: (signal?: 'SIGTERM') => void }) {
 	if (process.platform === 'win32' && proc.pid) {
 		execa('taskkill', ['/pid', proc.pid.toString(), '/T', '/F']).catch((err) => {
@@ -69,8 +73,8 @@ function waitForOutput(proc: Proc, match: string, timeoutMs = 30_000): Promise<v
 function spawnPty(args: string[]) {
 	let output = '';
 
-	const yarnCmd = isWindows ? 'yarn.cmd' : 'yarn';
-	const proc = pty.spawn(yarnCmd, ['baeta', ...args], {
+	const pnpmCmd = isWindows ? 'pnpm.cmd' : 'pnpm';
+	const proc = pty.spawn(pnpmCmd, ['baeta', ...args], {
 		cwd,
 		env: procEnv,
 		cols: 80,
@@ -133,7 +137,7 @@ test.serial('baeta generate produces output files', async (t) => {
 	await unlink(generatedTypesPath).catch(() => null);
 	await unlink(generatedMovieTypedefPath).catch(() => null);
 
-	const result = await execa('yarn', ['baeta', 'generate'], { cwd, env: procEnv });
+	const result = await execa('pnpm', ['baeta', 'generate'], { cwd, env: procEnv });
 	t.is(result.exitCode, 0);
 
 	t.true(await fileExists(generatedTypesPath));
@@ -141,7 +145,7 @@ test.serial('baeta generate produces output files', async (t) => {
 });
 
 test.serial('baeta generate fails without a config', async (t) => {
-	const result = await execa('yarn', ['baeta', 'generate'], {
+	const result = await execa('pnpm', ['baeta', 'generate'], {
 		cwd: resolve(cwd, 'src'),
 		env: procEnv,
 		reject: false,
@@ -152,7 +156,7 @@ test.serial('baeta generate fails without a config', async (t) => {
 });
 
 test.serial('baeta --help works without a config', async (t) => {
-	const result = await execa('yarn', ['baeta', '--help'], {
+	const result = await execa('pnpm', ['baeta', '--help'], {
 		cwd: resolve(cwd, 'src'),
 		env: procEnv,
 	});
@@ -164,14 +168,14 @@ test.serial('baeta --help works without a config', async (t) => {
 // ─── CLI plugins ───
 
 test.serial('baeta --help lists commands from CLI plugins', async (t) => {
-	const result = await execa('yarn', ['baeta', '--help'], { cwd, env: procEnv });
+	const result = await execa('pnpm', ['baeta', '--help'], { cwd, env: procEnv });
 
 	t.is(result.exitCode, 0);
 	t.true(result.stdout.includes('print a greeting from a CLI plugin'));
 });
 
 test.serial('baeta runs commands from CLI plugins', async (t) => {
-	const result = await execa('yarn', ['baeta', 'greet', 'e2e'], { cwd, env: procEnv });
+	const result = await execa('pnpm', ['baeta', 'greet', 'e2e'], { cwd, env: procEnv });
 
 	t.is(result.exitCode, 0);
 	t.true(result.stdout.includes('hello e2e'));
@@ -180,7 +184,7 @@ test.serial('baeta runs commands from CLI plugins', async (t) => {
 // ─── --run flag ───
 
 test.serial('baeta generate --run executes command after generation', async (t) => {
-	const result = await execa('yarn', ['baeta', 'generate', '--run', ECHO_CMD], {
+	const result = await execa('pnpm', ['baeta', 'generate', '--run', ECHO_CMD], {
 		cwd,
 		env: procEnv,
 	});
@@ -190,7 +194,7 @@ test.serial('baeta generate --run executes command after generation', async (t) 
 });
 
 test.serial('baeta generate --run exits with the command exit code', async (t) => {
-	const result = await execa('yarn', ['baeta', 'generate', '--run', EXIT_3_CMD], {
+	const result = await execa('pnpm', ['baeta', 'generate', '--run', EXIT_3_CMD], {
 		cwd,
 		env: procEnv,
 		reject: false,
@@ -200,7 +204,7 @@ test.serial('baeta generate --run exits with the command exit code', async (t) =
 });
 
 test.serial('baeta generate --watch --run exits when the command exits cleanly', async (t) => {
-	const result = await execa('yarn', ['baeta', 'generate', '--watch', '--run', ECHO_CMD], {
+	const result = await execa('pnpm', ['baeta', 'generate', '--watch', '--run', ECHO_CMD], {
 		cwd,
 		env: procEnv,
 	});
@@ -214,7 +218,7 @@ test.serial(
 	async (t) => {
 		const schemaPath = resolve(cwd, 'src/modules/movie/movie.gql');
 		const schema = await readFile(schemaPath, 'utf8');
-		const proc = execa('yarn', ['baeta', 'generate', '--watch', '--run', EXIT_3_CMD], {
+		const proc = execa('pnpm', ['baeta', 'generate', '--watch', '--run', EXIT_3_CMD], {
 			cwd,
 			env: procEnv,
 		});
@@ -231,13 +235,13 @@ test.serial(
 		killProc(proc);
 		const result = await proc.catch((error) => error);
 
-		t.is(result.exitCode, SIGTERM_EXIT);
+		t.true(exitedFromSigterm(result));
 	},
 );
 
 test.serial('baeta generate --run passes piped stdin to the command', async (t) => {
 	const result = await execa(
-		'yarn',
+		'pnpm',
 		['baeta', 'generate', '--run', 'node -e "process.stdin.pipe(process.stdout)"'],
 		{ cwd, env: procEnv, input: ECHO_MARKER },
 	);
@@ -263,7 +267,7 @@ test.serial('baeta generate --watch exits on SIGTERM (non-interactive)', async (
 	const generatedTypesPath = resolve(cwd, 'src/__generated__/types.ts');
 	await unlink(generatedTypesPath).catch(() => null);
 
-	const proc = execa('yarn', ['baeta', 'generate', '--watch'], { cwd, env: procEnv });
+	const proc = execa('pnpm', ['baeta', 'generate', '--watch'], { cwd, env: procEnv });
 
 	await waitForFile(generatedTypesPath);
 
@@ -271,11 +275,11 @@ test.serial('baeta generate --watch exits on SIGTERM (non-interactive)', async (
 
 	const result = await proc.catch((error) => error);
 
-	t.is(result.exitCode, SIGTERM_EXIT);
+	t.true(exitedFromSigterm(result));
 });
 
 test.serial('baeta generate --watch --run exits on SIGTERM (non-interactive)', async (t) => {
-	const proc = execa('yarn', ['baeta', 'generate', '--watch', '--run', LONG_CMD], {
+	const proc = execa('pnpm', ['baeta', 'generate', '--watch', '--run', LONG_CMD], {
 		cwd,
 		env: procEnv,
 	});
@@ -286,7 +290,7 @@ test.serial('baeta generate --watch --run exits on SIGTERM (non-interactive)', a
 
 	const result = await proc.catch((error) => error);
 
-	t.is(result.exitCode, SIGTERM_EXIT);
+	t.true(exitedFromSigterm(result));
 });
 
 // ─── Watch mode (interactive / PTY) ───

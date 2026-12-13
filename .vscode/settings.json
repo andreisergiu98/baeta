@@ -1,21 +1,17 @@
 {
   "search.exclude": {
     "**/.docusaurus": true,
-    "**/.pnp.*": true,
     "**/.turbo": true,
-    "**/.yarn": true,
     "**/dist": true,
     "packages/*/coverage": true,
     "website/build": true
   },
   "files.exclude": {
     "**/.docusaurus": true,
-    "**/.pnp.*": true,
     "**/.turbo": true,
     "**/node_modules": true,
     "packages/*/coverage": true,
-    "website/build": true,
-    "website/.yarn": true
+    "website/build": true
   },
   "cSpell.words": [
     "autoload",
@@ -45,12 +41,10 @@
   ],
   "js/ts.tsdk.promptToUseWorkspaceVersion": true,
   "js/ts.preferences.importModuleSpecifierEnding": "js",
-  "js/ts.tsdk.path": ".yarn/sdks/typescript/lib",
-  "eslint.nodePath": ".yarn/sdks",
+  "js/ts.tsdk.path": "node_modules/typescript/lib",
   "eslint.options": {
     "flags": ["unstable_native_nodejs_ts_config"]
   },
-  "oxc.path.oxfmt": ".yarn/sdks/oxfmt/bin/oxfmt",
   "[typescript]": {
     "editor.defaultFormatter": "oxc.oxc-vscode"
   },

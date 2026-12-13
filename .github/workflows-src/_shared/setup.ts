@@ -4,7 +4,6 @@ import {
 	type Expression,
 	hashFiles,
 	interpolate,
-	joinStrings,
 } from 'github-actions-workflow-builder/lib/expression';
 import { useCache, useCheckout, useSetupNode } from './actions.ts';
 import { createNodeVersion, type NodeVersion } from './node.ts';
@@ -27,15 +26,15 @@ export const DEFAULT_NODE = createNodeVersion('24');
 interface SetupNodeOptions {
 	node?: NodeVersion<string | Expression<string>>;
 	turboCache?: string | Expression<string>;
-	disableYarnCache?: boolean;
+	disableStoreCache?: boolean;
 	skipInstall?: boolean;
-	enableYarnHardenedMode?: boolean;
+	verifyLockfile?: boolean;
 }
 
 export function setupNode(options: SetupNodeOptions = {}): Steps {
 	const node = options.node ?? DEFAULT_NODE;
 
-	return ({ run, add }) => {
+	return ({ run, add, when }) => {
 		add(useCheckout());
 
 		add(
@@ -47,23 +46,23 @@ export function setupNode(options: SetupNodeOptions = {}): Steps {
 			}),
 		);
 
-		run(
-			'Enable Corepack',
-			joinStrings(['npm uninstall -g yarn || true', 'corepack enable'], '\n'),
-			{
-				shell: 'bash',
-			},
-		);
+		run('Enable Corepack', 'corepack enable', { shell: 'bash' });
 
-		if (!options.disableYarnCache && !options.skipInstall) {
-			add(
-				useCache({
-					stepName: 'Setup Yarn Cache',
-					paths: ['.yarn/cache'],
-					key: interpolate`yarn-cache-v2-${runner.os}-${hashFiles('**/yarn.lock')}`,
-					restoreKeys: [interpolate`yarn-cache-v2-${runner.os}-`],
-				}),
+		let storeCacheMiss: Expression<boolean> | undefined;
+		if (!options.disableStoreCache && !options.skipInstall) {
+			const { outputs: store } = run<{ path: string }>(
+				'Get pnpm store path',
+				`echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT`,
+				{ shell: 'bash' },
 			);
+			({ cacheMiss: storeCacheMiss } = add(
+				useCache({
+					stepName: 'Setup pnpm store cache',
+					paths: [store.path],
+					key: interpolate`pnpm-store-v1-${runner.os}-${hashFiles('**/pnpm-lock.yaml')}`,
+					restoreKeys: [interpolate`pnpm-store-v1-${runner.os}-`],
+				}),
+			));
 		}
 
 		if (options.turboCache) {
@@ -78,20 +77,26 @@ export function setupNode(options: SetupNodeOptions = {}): Steps {
 		}
 
 		if (!options.skipInstall) {
-			add(yarnInstall({ enableHardenedMode: options.enableYarnHardenedMode }));
+			add(pnpmInstall({ verifyLockfile: options.verifyLockfile }));
+		}
+
+		if (storeCacheMiss) {
+			when(storeCacheMiss, () => run('Prune pnpm store', 'pnpm store prune'));
 		}
 	};
 }
 
-export function yarnInstall(
-	options: { enableHardenedMode?: boolean; disableImmutableInstall?: boolean } = {},
+export function pnpmInstall(
+	options: { verifyLockfile?: boolean; allowLockfileUpdate?: boolean } = {},
 ): Steps {
 	return ({ run }) => {
-		run(`yarn install ${options.disableImmutableInstall ? '--no-immutable' : '--immutable'}`, {
-			env: {
-				YARN_ENABLE_GLOBAL_CACHE: 'false',
-				YARN_ENABLE_HARDENED_MODE: options.enableHardenedMode ? '1' : '0',
+		run(
+			`pnpm install ${options.allowLockfileUpdate ? '--no-frozen-lockfile' : '--frozen-lockfile'}`,
+			{
+				env: {
+					PNPM_CONFIG_TRUST_LOCKFILE: options.verifyLockfile ? 'false' : 'true',
+				},
 			},
-		});
+		);
 	};
 }

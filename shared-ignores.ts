@@ -16,9 +16,6 @@ export default [
 	'**/e2e/**/typedef.ts',
 	'**/e2e/**/types.gen.ts',
 	'**/e2e/**/custom-types',
-	'**/.yarn',
 	'**/.turbo',
 	'**/dist',
-	'.pnp.cjs',
-	'.pnp.loader.mjs',
 ];

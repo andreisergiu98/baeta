@@ -26,7 +26,8 @@
     "directory": "packages/generator"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "type": "module",
   "sideEffects": false,
@@ -47,11 +48,11 @@
     "access": "public"
   },
   "scripts": {
-    "build": "builder build",
-    "check:deps": "builder check-deps",
-    "postpack": "builder prepare --restore",
-    "prepack": "builder prepare",
-    "test": "builder test",
+    "build": "builder package build",
+    "check:deps": "builder package check-deps",
+    "postpack": "builder package postpack",
+    "prepack": "builder package prepack",
+    "test": "builder package test",
     "types": "tsc --noEmit"
   },
   "dependencies": {

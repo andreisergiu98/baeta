@@ -340,7 +340,7 @@ test.serial(
 			'generate',
 			'--watch',
 			'--run',
-			`${ECHO_CMD} && sleep 60`,
+			`echo start && ${LONG_CMD}`,
 		]);
 
 		await waitFor(ECHO_MARKER);

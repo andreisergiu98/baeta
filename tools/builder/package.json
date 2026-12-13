@@ -50,7 +50,7 @@
     "@baeta/workspace": "workspace:^",
     "@baeta/workspace-config": "workspace:^",
     "@bomb.sh/tab": "^0.0.23",
-    "@inquirer/confirm": "^6.4.2",
+    "@inquirer/confirm": "^7.0.0",
     "@octokit/request-error": "^7.1.2",
     "c8": "^12.0.0",
     "citty": "^0.2.2",

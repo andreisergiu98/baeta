@@ -17,7 +17,7 @@ on:
     types:
       - edited
       - closed
-  pull_request_target:
+  pull_request:
     types:
       - edited
       - closed
@@ -25,10 +25,10 @@ jobs:
   renovate-dispatch:
     runs-on: ubuntu-latest
     if: ${{ ((github.event_name != 'issues') && (github.event_name !=
-      'pull_request_target')) || ((github.event_name == 'issues') &&
+      'pull_request')) || ((github.event_name == 'issues') &&
       ((github.event.issue.user.login == 'baeta-bot[bot]') &&
       (github.event.sender.login != 'baeta-bot[bot]'))) || ((github.event_name
-      == 'pull_request_target') && startsWith(github.head_ref, 'renovate/') &&
+      == 'pull_request') && startsWith(github.head_ref, 'renovate/') &&
       ((github.event.pull_request.user.login == 'baeta-bot[bot]') &&
       (github.event.sender.login != 'baeta-bot[bot]'))) }}
     timeout-minutes: 10

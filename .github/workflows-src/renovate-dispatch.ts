@@ -27,7 +27,7 @@ export default createWorkflow(({ setWorkflowName, addJob, addTrigger, when, setP
 	addTrigger('issues', {
 		types: ['edited', 'closed'],
 	});
-	addTrigger('pull_request_target', {
+	addTrigger('pull_request', {
 		types: ['edited', 'closed'],
 	});
 	setPermissions({
@@ -36,10 +36,10 @@ export default createWorkflow(({ setWorkflowName, addJob, addTrigger, when, setP
 	});
 	when(
 		or(
-			and(neq(github.event_name, 'issues'), neq(github.event_name, 'pull_request_target')),
+			and(neq(github.event_name, 'issues'), neq(github.event_name, 'pull_request')),
 			and(eq(github.event_name, 'issues'), issueEditedByBot()),
 			and(
-				eq(github.event_name, 'pull_request_target'),
+				eq(github.event_name, 'pull_request'),
 				startsWith(github.head_ref, 'renovate/'),
 				prEditedByBot(),
 			),

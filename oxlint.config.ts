@@ -1,5 +1,5 @@
 import { defineConfig } from 'oxlint';
-import ignorePatterns from './shared-ignores.ts';
+import ignorePatterns from './oxc.ignore.ts';
 
 export default defineConfig({
 	plugins: ['eslint', 'typescript', 'import'],

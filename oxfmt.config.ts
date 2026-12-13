@@ -1,5 +1,5 @@
 import { defineConfig } from 'oxfmt';
-import ignorePatterns from './shared-ignores.ts';
+import ignorePatterns from './oxc.ignore.ts';
 
 export default defineConfig({
 	printWidth: 100,

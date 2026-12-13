@@ -6,8 +6,8 @@
   "include": [
     ".github/workflows-src/**/*.ts",
     ".lintstagedrc.js",
-    "shared-ignores.ts",
     "tools/api-docs/index.ts",
+    "oxc.ignore.ts",
     "oxfmt.config.ts",
     "oxlint.config.ts"
   ]

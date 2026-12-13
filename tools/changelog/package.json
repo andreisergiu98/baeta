@@ -35,12 +35,10 @@
   "scripts": {
     "types": "tsc --noEmit"
   },
-  "dependencies": {
-    "@changesets/get-github-info": "^0.8.0",
-    "@changesets/types": "^6.1.0"
-  },
   "devDependencies": {
     "@baeta/tsconfig": "workspace:^",
+    "@changesets/get-github-info": "^0.8.0",
+    "@changesets/types": "^6.1.0",
     "@types/node": "catalog:dev",
     "typescript": "catalog:dev"
   }

@@ -14,7 +14,7 @@ import { useBaetaBotToken } from './_shared/bot-token.ts';
 import { e2e } from './_shared/e2e.ts';
 import { createNodeVersion, setNodeBuildMatrix } from './_shared/node.ts';
 import { redisHttpService, redisService, valkeyService } from './_shared/services.ts';
-import { setupNode, turboCaches } from './_shared/setup.ts';
+import { setupNode } from './_shared/setup.ts';
 
 const PR_TEST_MATRIX = {
 	node: [createNodeVersion('22')],
@@ -54,7 +54,7 @@ export default createWorkflow(
 		const buildJob = addJob('build', ({ setName, setTimeout, add, run }) => {
 			setName('Check build');
 			setTimeout(10);
-			add(setupNode({ turboCache: turboCaches.build }));
+			add(setupNode());
 			run('pnpm build');
 			add(
 				useUploadArtifact({
@@ -70,7 +70,7 @@ export default createWorkflow(
 		const typesJob = addJob('types', ({ setName, setTimeout, add, run }) => {
 			setName('Check types');
 			setTimeout(10);
-			add(setupNode({ turboCache: turboCaches.types }));
+			add(setupNode());
 			run('pnpm check:types');
 		});
 
@@ -91,7 +91,7 @@ export default createWorkflow(
 		const depsJob = addJob('dependencies', ({ setName, setTimeout, add, run }) => {
 			setName('Check dependencies');
 			setTimeout(10);
-			add(setupNode({ turboCache: turboCaches.deps }));
+			add(setupNode());
 			run('pnpm check:deps');
 		});
 
@@ -112,7 +112,7 @@ export default createWorkflow(
 		const buildExamplesJob = addJob('build-examples', ({ setName, setTimeout, add, run }) => {
 			setName('Check examples');
 			setTimeout(10);
-			add(setupNode({ turboCache: turboCaches.examples }));
+			add(setupNode());
 			run('pnpm examples:build');
 			run('pnpm examples:types');
 		});
@@ -132,7 +132,7 @@ export default createWorkflow(
 			add(redisService(65535));
 			add(valkeyService(65534));
 			add(redisHttpService(60080));
-			add(setupNode({ node: matrix, turboCache: turboCaches.tests }));
+			add(setupNode({ node: matrix }));
 			run('pnpm check:tests');
 		});
 
@@ -152,7 +152,6 @@ export default createWorkflow(
 				e2e({
 					buildJob,
 					node: matrix,
-					turboCache: turboCaches.e2eNode,
 				}),
 			);
 		});
@@ -167,7 +166,6 @@ export default createWorkflow(
 				e2e({
 					buildJob,
 					graphql: matrix.graphql,
-					turboCache: turboCaches.e2eGraphql(matrix.graphql),
 				}),
 			);
 		});
@@ -190,7 +188,6 @@ export default createWorkflow(
 					e2e({
 						buildJob,
 						node: E2E_PLATFORM_NODE,
-						turboCache: turboCaches.e2ePlatform,
 					}),
 				);
 			},
@@ -241,7 +238,7 @@ export default createWorkflow(
 							addDependencies(...releaseDependencies);
 							setName('Publish packages or open PR');
 							setTimeout(30);
-							add(setupNode({ turboCache: turboCaches.build }));
+							add(setupNode());
 
 							const branchTip = run<{ isTip: boolean }>(
 								'Check branch tip',
@@ -299,7 +296,7 @@ export default createWorkflow(
 						addDependencies(...releaseDependencies);
 						setName('Publish snapshot packages');
 						setTimeout(30);
-						add(setupNode({ turboCache: turboCaches.build }));
+						add(setupNode());
 						const prIdJob = run<{ pr: number }>(
 							'Get PR number',
 							joinStrings(

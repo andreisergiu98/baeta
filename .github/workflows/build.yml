@@ -44,12 +44,6 @@ jobs:
           key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: pnpm-store-v1-${{ runner.os }}-
         id: step_5
-      - name: Setup Turbo Cache for build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: .cache/turbo
-          key: turbo-build-24-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-build-24-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         env:
           PNPM_CONFIG_TRUST_LOCKFILE: "true"
@@ -91,12 +85,6 @@ jobs:
           key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: pnpm-store-v1-${{ runner.os }}-
         id: step_5
-      - name: Setup Turbo Cache for types
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: .cache/turbo
-          key: turbo-types-24-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-types-24-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         env:
           PNPM_CONFIG_TRUST_LOCKFILE: "true"
@@ -199,12 +187,6 @@ jobs:
           key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: pnpm-store-v1-${{ runner.os }}-
         id: step_5
-      - name: Setup Turbo Cache for deps
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: .cache/turbo
-          key: turbo-deps-24-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-deps-24-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         env:
           PNPM_CONFIG_TRUST_LOCKFILE: "true"
@@ -307,12 +289,6 @@ jobs:
           key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: pnpm-store-v1-${{ runner.os }}-
         id: step_5
-      - name: Setup Turbo Cache for examples-build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: .cache/turbo
-          key: turbo-examples-build-24-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-examples-build-24-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         env:
           PNPM_CONFIG_TRUST_LOCKFILE: "true"
@@ -382,12 +358,6 @@ jobs:
           key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: pnpm-store-v1-${{ runner.os }}-
         id: step_5
-      - name: Setup Turbo Cache for tests
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: .cache/turbo
-          key: turbo-tests-${{ matrix.node }}-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-tests-${{ matrix.node }}-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         env:
           PNPM_CONFIG_TRUST_LOCKFILE: "true"
@@ -433,12 +403,6 @@ jobs:
           key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: pnpm-store-v1-${{ runner.os }}-
         id: step_5
-      - name: Setup Turbo Cache for e2e-node
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: .cache/turbo
-          key: turbo-e2e-node-${{ matrix.node }}-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-e2e-node-${{ matrix.node }}-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         env:
           PNPM_CONFIG_TRUST_LOCKFILE: "true"
@@ -492,13 +456,6 @@ jobs:
           key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: pnpm-store-v1-${{ runner.os }}-
         id: step_5
-      - name: Setup Turbo Cache for e2e-graphql-${{ matrix.graphql }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: .cache/turbo
-          key: turbo-e2e-graphql-${{ matrix.graphql }}-24-${{ runner.os }}-${{ github.sha
-            }}
-          restore-keys: turbo-e2e-graphql-${{ matrix.graphql }}-24-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         env:
           PNPM_CONFIG_TRUST_LOCKFILE: "true"
@@ -553,12 +510,6 @@ jobs:
           key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: pnpm-store-v1-${{ runner.os }}-
         id: step_5
-      - name: Setup Turbo Cache for e2e-platform
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: .cache/turbo
-          key: turbo-e2e-platform-26-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-e2e-platform-26-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         env:
           PNPM_CONFIG_TRUST_LOCKFILE: "true"
@@ -618,12 +569,6 @@ jobs:
           key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: pnpm-store-v1-${{ runner.os }}-
         id: step_5
-      - name: Setup Turbo Cache for build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: .cache/turbo
-          key: turbo-build-24-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-build-24-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         env:
           PNPM_CONFIG_TRUST_LOCKFILE: "true"
@@ -634,18 +579,18 @@ jobs:
         run: pnpm builder release check-branch-tip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        id: step_9
+        id: step_8
       - name: Create Baeta Bot Token
-        if: ${{ fromJSON(steps.step_9.outputs.isTip) == true }}
+        if: ${{ fromJSON(steps.step_8.outputs.isTip) == true }}
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
         with:
           client-id: ${{ secrets.BAETA_BOT_CLIENT_ID }}
           private-key: ${{ secrets.BAETA_BOT_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.repository }}
-        id: step_10
+        id: step_9
       - name: Run @changesets/action
-        if: ${{ fromJSON(steps.step_9.outputs.isTip) == true }}
+        if: ${{ fromJSON(steps.step_8.outputs.isTip) == true }}
         uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d
         with:
           publish: pnpm builder release publish --ci --create-release --create-tags
@@ -657,7 +602,7 @@ jobs:
           commitMode: github-api
           createGithubReleases: false
         env:
-          GITHUB_TOKEN: ${{ steps.step_10.outputs.token }}
+          GITHUB_TOKEN: ${{ steps.step_9.outputs.token }}
           RELEASE_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     concurrency:
       group: publish-packages
@@ -707,12 +652,6 @@ jobs:
           key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
           restore-keys: pnpm-store-v1-${{ runner.os }}-
         id: step_5
-      - name: Setup Turbo Cache for build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: .cache/turbo
-          key: turbo-build-24-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-build-24-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
         env:
           PNPM_CONFIG_TRUST_LOCKFILE: "true"
@@ -731,12 +670,12 @@ jobs:
         env:
           BRANCH: ${{ github.ref_name }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        id: step_9
+        id: step_8
       - name: Publish snapshot
-        if: ${{ (steps.step_9.outputs.pr != '') && (steps.step_9.outputs.pr != null) &&
+        if: ${{ (steps.step_8.outputs.pr != '') && (steps.step_8.outputs.pr != null) &&
           startsWith(github.event.inputs.tag, 'alpha') }}
         run: |-
-          pnpm changeset version --snapshot ${{ steps.step_9.outputs.pr }}
+          pnpm changeset version --snapshot ${{ steps.step_8.outputs.pr }}
           if [[ `git status --porcelain` ]]; then
             echo "Changes detected, publishing snapshot"
           else

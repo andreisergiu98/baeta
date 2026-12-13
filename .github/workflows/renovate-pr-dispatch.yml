@@ -1,0 +1,39 @@
+# !!! This file is auto-generated, do not edit by hand !!!
+# To make changes, edit .github/workflows-src/renovate-pr-dispatch.ts and then run:
+#
+#   github-actions-workflow-builder --directory ".github/workflows-src"
+
+name: Renovate PR Dispatch
+on:
+  pull_request_target:
+    types:
+      - edited
+      - closed
+jobs:
+  renovate-dispatch:
+    runs-on: ubuntu-latest
+    if: ${{ startsWith(github.head_ref, 'renovate/') &&
+      ((github.event.pull_request.user.login == 'baeta-bot[bot]') &&
+      (github.event.sender.login != 'baeta-bot[bot]')) }}
+    timeout-minutes: 10
+    steps:
+      - name: Dispatch Renovate
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: >-
+            const hour = new Date().getUTCHours();
+
+            const isResetSlot = context.eventName === "schedule" && hour >= 2 &&
+            hour < 6;
+
+            const cache = isResetSlot ? "reset" : "enabled";
+
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: "renovate.yml",
+              ref: context.payload.repository.default_branch,
+              inputs: { cache },
+            });
+permissions:
+  actions: write

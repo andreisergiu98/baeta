@@ -8,6 +8,6 @@
     ".lintstagedrc.js",
     "shared-ignores.ts",
     "oxfmt.config.ts",
-    "eslint.config.ts"
+    "oxlint.config.ts"
   ]
 }

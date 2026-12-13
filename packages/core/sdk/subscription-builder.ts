@@ -24,7 +24,7 @@ import type {
 import { makeSymbol } from './symbols.ts';
 
 export interface SubscriptionBuilderOptions<
-	// eslint-disable-next-line @typescript-eslint/no-unused-vars
+	// oxlint-disable-next-line no-unused-vars
 	Result,
 	Source,
 	Context,

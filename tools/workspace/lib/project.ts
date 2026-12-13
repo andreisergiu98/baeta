@@ -174,7 +174,7 @@ function topologicalSort(workspaces: Workspace[]): Workspace[] {
 
 	const sorted: Workspace[] = [];
 	while (remaining.size > 0) {
-		const ready = [...remaining.entries()].filter(([_, deps]) => deps.size === 0).map(([ws]) => ws);
+		const ready = [...remaining.entries()].filter(([, deps]) => deps.size === 0).map(([ws]) => ws);
 		if (ready.length === 0) {
 			throw new Error('Circular dependency detected in publish set');
 		}

@@ -137,12 +137,6 @@ jobs:
       - name: Prune pnpm store
         if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
         run: pnpm store prune
-      - name: Setup ESLint Cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: .cache/eslint
-          key: eslint-${{ github.sha }}
-          restore-keys: eslint-
       - run: pnpm check:linting
   formatting:
     name: Check formatting

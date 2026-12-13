@@ -48,7 +48,7 @@ function createContext(
 	return {
 		userId: params.userId,
 		executionCtx: executionContext,
-		waitUntil: executionContext.waitUntil,
+		waitUntil: (promise) => executionContext.waitUntil(promise),
 		publish: subscriptions.createPublisher(env, executionContext),
 		subscribe: subscriptions.createSubscriber(),
 	};

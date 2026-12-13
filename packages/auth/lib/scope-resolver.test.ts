@@ -23,11 +23,11 @@ test('createScopeResolver handles boolean loader', async (t) => {
 	const scopeCache = createScopeCache({});
 
 	const trueResolver = createScopeResolver(scopeCache, 'fn-true', true);
-	// eslint-disable-next-line @typescript-eslint/await-thenable
+	// oxlint-disable-next-line typescript/await-thenable
 	await t.notThrows(() => trueResolver(null));
 
 	const falseResolver = createScopeResolver(scopeCache, 'fn-false', false);
-	// eslint-disable-next-line @typescript-eslint/await-thenable
+	// oxlint-disable-next-line typescript/await-thenable
 	await t.throws(() => falseResolver(null), { instanceOf: ForbiddenError });
 });
 

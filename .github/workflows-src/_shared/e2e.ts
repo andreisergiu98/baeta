@@ -7,7 +7,6 @@ import { pnpmInstall, setupNode } from './setup.ts';
 export function e2e(options: {
 	buildJob: JobReference<void>;
 	node?: NodeVersion<string | Expression<string>>;
-	turboCache: Expression<string>;
 	graphql?: Expression<string>;
 }): Steps {
 	return ({ run, add, addDependencies }) => {
@@ -16,7 +15,6 @@ export function e2e(options: {
 		add(
 			setupNode({
 				node: options.node,
-				turboCache: options.turboCache,
 			}),
 		);
 

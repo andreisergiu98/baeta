@@ -40,6 +40,19 @@ trustPolicyExcludePrune: true
 
 shellEmulator: true
 
+workspaceConcurrency: 0
+
+tasks:
+  build: {}
+  check:deps: {}
+  e2e:
+    dependsOn: [e2e:types]
+  e2e:types:
+    dependsOn: [e2e:generate:operations]
+  e2e:generate:operations:
+    dependsOn: [e2e:generate:baeta]
+  e2e:generate:baeta: {}
+
 packageExtensions:
   "@changesets/cli@*":
     peerDependencies:

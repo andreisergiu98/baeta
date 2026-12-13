@@ -16,6 +16,5 @@ export default [
 	'**/e2e/**/typedef.ts',
 	'**/e2e/**/types.gen.ts',
 	'**/e2e/**/custom-types',
-	'**/.turbo',
 	'**/dist',
 ];

@@ -1,14 +1,12 @@
 {
   "search.exclude": {
     "**/.docusaurus": true,
-    "**/.turbo": true,
     "**/dist": true,
     "packages/*/coverage": true,
     "website/build": true
   },
   "files.exclude": {
     "**/.docusaurus": true,
-    "**/.turbo": true,
     "**/node_modules": true,
     "packages/*/coverage": true,
     "website/build": true

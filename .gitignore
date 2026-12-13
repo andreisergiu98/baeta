@@ -14,9 +14,5 @@ node_modules
 ### build ###
 dist
 
-### cache ###
-.turbo
-.cache
-
 ### test ###
 packages/*/coverage

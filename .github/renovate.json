@@ -39,6 +39,11 @@
       "allowedVersions": "<23"
     },
     {
+      "matchFileNames": ["tools/api-docs/package.json"],
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
+    },
+    {
       "matchPackageNames": ["actions/node-versions"],
       "enabled": false
     },

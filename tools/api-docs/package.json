@@ -1,0 +1,38 @@
+{
+  "name": "@baeta/api-docs",
+  "version": "0.0.0",
+  "private": true,
+  "keywords": [
+    "baeta",
+    "builder",
+    "framework",
+    "graphql",
+    "schema",
+    "types",
+    "typescript"
+  ],
+  "homepage": "https://github.com/andreisergiu98/baeta#readme",
+  "bugs": {
+    "url": "https://github.com/andreisergiu98/baeta/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Andrei Pampu",
+    "url": "https://github.com/andreisergiu98"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andreisergiu98/baeta.git",
+    "directory": "tools/api-docs"
+  },
+  "type": "module",
+  "scripts": {
+    "write": "node ./index.ts"
+  },
+  "dependencies": {
+    "typedoc": "0.28.20",
+    "typedoc-docusaurus-theme": "^1.4.3",
+    "typedoc-plugin-markdown": "4.14.1",
+    "typescript": "^6.0.0"
+  }
+}

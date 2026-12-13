@@ -2,7 +2,7 @@ import fs, { glob } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { WorkspaceManifest } from '@baeta/workspace';
 import { ALLOWED_UNUSED_DEV_DEPS, PACKAGE_DEPENDENCY_OVERRIDES } from '@baeta/workspace-config';
-import * as ts from 'typescript';
+import { parseSync, Visitor } from 'oxc-parser';
 
 export interface CheckDepsIssue {
 	type:
@@ -18,37 +18,29 @@ export interface CheckDepsIssue {
 }
 
 export function extractImports(filePath: string, content: string): string[] {
-	const sourceFile = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true);
 	const imports: string[] = [];
-	const visit = (node: ts.Node) => {
-		if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-			imports.push(node.moduleSpecifier.text);
-		}
-		if (
-			ts.isExportDeclaration(node) &&
-			node.moduleSpecifier &&
-			ts.isStringLiteral(node.moduleSpecifier)
-		) {
-			imports.push(node.moduleSpecifier.text);
-		}
-		if (
-			ts.isCallExpression(node) &&
-			node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-			node.arguments.length >= 1 &&
-			ts.isStringLiteral(node.arguments[0])
-		) {
-			imports.push(node.arguments[0].text);
-		}
-		if (
-			ts.isImportTypeNode(node) &&
-			ts.isLiteralTypeNode(node.argument) &&
-			ts.isStringLiteral(node.argument.literal)
-		) {
-			imports.push(node.argument.literal.text);
-		}
-		ts.forEachChild(node, visit);
-	};
-	visit(sourceFile);
+	const visitor = new Visitor({
+		ImportDeclaration(node) {
+			imports.push(node.source.value);
+		},
+		ExportAllDeclaration(node) {
+			imports.push(node.source.value);
+		},
+		ExportNamedDeclaration(node) {
+			if (node.source) {
+				imports.push(node.source.value);
+			}
+		},
+		ImportExpression(node) {
+			if (node.source.type === 'Literal' && typeof node.source.value === 'string') {
+				imports.push(node.source.value);
+			}
+		},
+		TSImportType(node) {
+			imports.push(node.source.value);
+		},
+	});
+	visitor.visit(parseSync(filePath, content).program);
 	return imports;
 }
 

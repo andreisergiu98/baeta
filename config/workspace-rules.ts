@@ -68,6 +68,9 @@ export const workspaceRules: WorkspaceRules = {
 			}
 			for (const deps of [manifest.dependencies, manifest.devDependencies]) {
 				for (const [dep, range] of Object.entries(deps ?? {})) {
+					if (dep === 'typescript' && SEPARATE_TYPESCRIPT_WORKSPACES.has(manifest.name)) {
+						continue;
+					}
 					const users = ranges.get(dep) ?? new Map<string, string[]>();
 					ranges.set(dep, users);
 					users.set(range, [...(users.get(range) ?? []), manifest.name]);
@@ -93,11 +96,18 @@ const LEGACY_GRAPHQL_PEER_VERSION = '^16.6.0';
 
 const LEGACY_GRAPHQL_WORKSPACE = '@baeta/subscriptions-cloudflare';
 
+const SEPARATE_TYPESCRIPT_WORKSPACES = new Set([
+	'@baeta/api-docs',
+	'@baeta/template-apollo',
+	'@baeta/template-yoga',
+]);
+
 /**
  * Packages that diverge too much from default tsconfig and should be skipped.
  */
 const SKIP_TSCONFIG_CHECK = new Set([
 	'baeta',
+	'@baeta/api-docs',
 	'@baeta/website',
 	'@baeta/tsconfig',
 	'@baeta/examples-federation-supergraph',

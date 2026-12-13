@@ -40,7 +40,7 @@
     "check:workspaces": "builder project check",
     "docs:build": "pnpm --filter @baeta/website build",
     "docs:dev": "pnpm --filter @baeta/website start",
-    "docs:generate": "pnpm --filter @baeta/website write-api",
+    "docs:generate": "pnpm --filter @baeta/api-docs write",
     "examples:build": "pnpm --parallel --filter '@baeta/examples*' run build",
     "examples:sync": "builder project generate ./examples/_shared/generate-rules.ts && pnpm examples:build",
     "examples:types": "pnpm --parallel --filter '@baeta/examples*' run types",

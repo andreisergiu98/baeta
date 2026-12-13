@@ -19,6 +19,6 @@
     "@types/bun": "^1.4.4",
     "@types/deno": "^2.7.0",
     "@types/node": "catalog:dev",
-    "typescript": "catalog:dev"
+    "typescript": "catalog:prod"
   }
 }

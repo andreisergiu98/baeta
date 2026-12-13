@@ -117,7 +117,7 @@ jobs:
           chmod +x /tmp/renovate-entrypoint.sh
         shell: bash
       - name: Run Renovate
-        uses: renovatebot/github-action@ebcbb513d07ead4d9c0c2139064301db05e84a3e
+        uses: renovatebot/github-action@0f8f1d776438c9c3eac685549bef128e74fc332d
         with:
           token: ${{ steps.step_1.outputs.token }}
           configurationFile: .github/renovate.json

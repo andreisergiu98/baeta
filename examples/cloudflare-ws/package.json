@@ -36,7 +36,7 @@
     "@baeta/subscriptions-cloudflare": "workspace:^",
     "@hono/graphql-server": "^0.7.1",
     "graphql": "catalog:dev",
-    "hono": "^4.13.24"
+    "hono": "^5.0.1"
   },
   "devDependencies": {
     "@baeta/cli": "workspace:^",

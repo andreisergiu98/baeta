@@ -19,6 +19,7 @@ const actions = {
 	dockerLogin: 'docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550', // v4.8.0
 	ghPages: 'peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453', // v4.1.0
 	renovate: 'renovatebot/github-action@cd01a7e29b5091242878d716318b19d554f7ee30', // v48.0.3
+	socket: 'SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6', // v1.4.0
 };
 
 export interface UseCheckoutOptions {
@@ -380,6 +381,21 @@ export function useRenovate(options: UseRenovateOptions): Steps {
 					options.customEnvVariables && JSON.stringify(options.customEnvVariables),
 				LOG_LEVEL: options.logLevel,
 				NODE_OPTIONS: options.nodeOptions,
+			},
+		});
+	};
+}
+
+export interface UseSocketFirewallOptions {
+	stepName?: string;
+}
+
+export function useSocketFirewall(options: UseSocketFirewallOptions = {}): Steps {
+	return ({ use }) => {
+		use(options.stepName || 'Setup Socket Firewall', actions.socket, {
+			with: {
+				mode: 'firewall-free',
+				shims: false,
 			},
 		});
 	};

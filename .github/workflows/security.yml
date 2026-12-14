@@ -30,10 +30,14 @@ jobs:
       - name: Enable Corepack
         run: corepack enable
         shell: bash
-      - run: npm install -g sfw@2.0.4
+      - name: Setup Socket Firewall
+        uses: SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6
+        with:
+          mode: firewall-free
+          shims: false
       - run: sfw pnpm install --frozen-lockfile
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 permissions:
   contents: read

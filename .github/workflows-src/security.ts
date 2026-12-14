@@ -1,6 +1,7 @@
 import createWorkflow from 'github-actions-workflow-builder';
 import { github } from 'github-actions-workflow-builder/context';
 import { interpolate } from 'github-actions-workflow-builder/lib/expression';
+import { useSocketFirewall } from './_shared/actions.ts';
 import { setupNode } from './_shared/setup.ts';
 
 export default createWorkflow(
@@ -20,7 +21,7 @@ export default createWorkflow(
 			},
 		]);
 		setConcurrency({
-			group: interpolate`${github.workflow}-${github.ref}`,
+			group: interpolate`${github.workflow}-\${{ github.head_ref || github.run_id }}`,
 			cancelInProgress: true,
 		});
 
@@ -28,7 +29,7 @@ export default createWorkflow(
 			setName('Supply chain check');
 			setTimeout(10);
 			add(setupNode({ skipInstall: true }));
-			run('npm install -g sfw@2.0.4');
+			add(useSocketFirewall());
 			run('sfw pnpm install --frozen-lockfile');
 		});
 	},

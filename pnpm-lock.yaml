@@ -588,6 +588,49 @@ importers:
         specifier: catalog:dev
         version: 7.1.1-rc
 
+  e2e/custom-roots:
+    dependencies:
+      '@baeta/auth':
+        specifier: workspace:^
+        version: link:../../packages/auth
+      '@baeta/complexity':
+        specifier: workspace:^
+        version: link:../../packages/complexity
+      '@baeta/core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      graphql:
+        specifier: catalog:dev
+        version: 17.1.0
+    devDependencies:
+      '@baeta/builder':
+        specifier: workspace:^
+        version: link:../../tools/builder
+      '@baeta/cli':
+        specifier: workspace:^
+        version: link:../../packages/cli
+      '@baeta/e2e-shared':
+        specifier: workspace:^
+        version: link:../_shared
+      '@baeta/testing':
+        specifier: workspace:^
+        version: link:../../tools/testing
+      '@baeta/tsconfig':
+        specifier: workspace:^
+        version: link:../../tools/tsconfig
+      '@graphql-codegen/cli':
+        specifier: catalog:dev
+        version: 8.0.0(@parcel/watcher@2.6.0)(@types/node@22.20.8)(graphql@17.1.0)(typescript@7.1.1-rc)
+      '@graphql-codegen/client-preset':
+        specifier: catalog:dev
+        version: 7.0.1(graphql@17.1.0)
+      '@types/node':
+        specifier: catalog:dev
+        version: 22.20.8
+      typescript:
+        specifier: catalog:dev
+        version: 7.1.1-rc
+
   e2e/plugins-directives:
     dependencies:
       '@baeta/core':

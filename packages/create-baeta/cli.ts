@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 
+import { defineCommand, runMain } from 'citty';
 import semver from 'semver';
-import yargs from 'yargs';
-import { hideBin } from 'yargs/helpers';
-import { packageManagers } from './lib/constants.ts';
+import { packageManagers, templates } from './lib/constants.ts';
 import { handler } from './lib/handler.ts';
 import { logger } from './lib/logger.ts';
 import { engines, version } from './package.json';
@@ -11,52 +10,53 @@ import { engines, version } from './package.json';
 const requiredVersion = engines.node;
 
 if (!semver.satisfies(process.version, requiredVersion)) {
-	logger.error('Minimum Node.js version not met :(');
-	logger.info`You are using Node.js number=${process.version}, Requirement: Node.js number=${requiredVersion}.`;
-	process.exit(1);
+	logger.warn`You are using Node.js number=${process.version}, which is not supported. Requirement: Node.js number=${requiredVersion}.`;
 }
 
-process.on('unhandledRejection', (err) => {
-	logger.error(err);
-	process.exit(1);
+const main = defineCommand({
+	meta: { name: 'create-baeta', version, description: 'Initialize Baeta application' },
+	args: {
+		'app-name': {
+			type: 'positional',
+			description: 'Name of the app',
+			required: false,
+		},
+		template: {
+			type: 'positional',
+			description: `Template to use: ${templates.join(', ')}`,
+			required: false,
+		},
+		'root-dir': {
+			type: 'positional',
+			description: 'Root directory',
+			default: '.',
+		},
+		'package-manager': {
+			type: 'enum',
+			alias: 'p',
+			description: 'The package manager used to install dependencies.',
+			options: packageManagers,
+		},
+		'skip-install': {
+			type: 'boolean',
+			alias: 's',
+			description: 'Do not run package manager immediately after scaffolding',
+		},
+	},
+	run: async ({ args }) => {
+		try {
+			await handler({
+				appName: args['app-name'],
+				template: args.template,
+				rootDir: args['root-dir'],
+				packageManager: args['package-manager'],
+				skipInstall: args['skip-install'],
+			});
+		} catch (error) {
+			logger.error(error instanceof Error ? error.message : error);
+			process.exitCode = 1;
+		}
+	},
 });
 
-await yargs(hideBin(process.argv))
-	.version(version)
-	.command({
-		command: '* [appName] [template] [rootDir]',
-		describe: 'Initialize Baeta application',
-		builder: (yargs) => {
-			return yargs
-				.option('package-manager', {
-					alias: 'p',
-					describe: 'The package manager used to install dependencies.',
-					type: 'string',
-					choices: packageManagers,
-				})
-				.option('skip-install', {
-					alias: 's',
-					describe: 'Do not run package manager immediately after scaffolding',
-					type: 'boolean',
-				})
-				.positional('appName', {
-					type: 'string',
-					describe: 'Name of the app',
-				})
-				.positional('template', {
-					type: 'string',
-					describe: 'Template to use',
-					choices: ['yoga', 'apollo'],
-				})
-				.positional('rootDir', {
-					type: 'string',
-					describe: 'Root directory',
-					default: '.',
-				});
-		},
-		handler: (argv) => handler(argv),
-	})
-	.showHelpOnFail(true)
-	.strict()
-	.help()
-	.parse();
+await runMain(main);

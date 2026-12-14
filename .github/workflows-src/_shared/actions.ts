@@ -18,7 +18,7 @@ const actions = {
 	changesets: 'changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d', // v1.9.0
 	dockerLogin: 'docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550', // v4.8.0
 	ghPages: 'peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453', // v4.1.0
-	renovate: 'renovatebot/github-action@0f8f1d776438c9c3eac685549bef128e74fc332d', // v48.0.2
+	renovate: 'renovatebot/github-action@cd01a7e29b5091242878d716318b19d554f7ee30', // v48.0.3
 };
 
 export interface UseCheckoutOptions {

@@ -6,9 +6,8 @@ import {
 	interpolate,
 } from 'github-actions-workflow-builder/lib/expression';
 import { useCache, useCheckout, useSetupNode } from './actions.ts';
-import { createNodeVersion, type NodeVersion } from './node.ts';
-
-export const DEFAULT_NODE = createNodeVersion('24');
+import { createNodeVersion, type NodeVersion } from './matrix.ts';
+import { DEFAULT_NODE } from './targets.ts';
 
 interface SetupNodeOptions {
 	node?: NodeVersion<string | Expression<string>>;
@@ -18,7 +17,7 @@ interface SetupNodeOptions {
 }
 
 export function setupNode(options: SetupNodeOptions = {}): Steps {
-	const node = options.node ?? DEFAULT_NODE;
+	const node = options.node ?? createNodeVersion(DEFAULT_NODE);
 
 	return ({ run, add, when }) => {
 		add(useCheckout());

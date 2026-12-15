@@ -1,30 +1,24 @@
 import createWorkflow from 'github-actions-workflow-builder';
-import { github, secrets } from 'github-actions-workflow-builder/context';
+import { github, needs, secrets } from 'github-actions-workflow-builder/context';
 import {
+	always,
 	and,
+	cancelled,
 	eq,
 	interpolate,
 	joinStrings,
 	neq,
+	not,
 	or,
 	startsWith,
+	toJSON,
 } from 'github-actions-workflow-builder/lib/expression';
-import { useChangesets, useUploadArtifact } from './_shared/actions.ts';
+import { useChangesets, useDownloadArtifact, useUploadArtifact } from './_shared/actions.ts';
 import { useBaetaBotToken } from './_shared/bot-token.ts';
-import { e2e } from './_shared/e2e.ts';
-import { createNodeVersion, setNodeBuildMatrix } from './_shared/node.ts';
+import { setTargetMatrix } from './_shared/matrix.ts';
 import { redisHttpService, redisService, valkeyService } from './_shared/services.ts';
-import { setupNode } from './_shared/setup.ts';
-
-const PR_TEST_MATRIX = {
-	node: [createNodeVersion('22')],
-};
-const MAIN_TEST_MATRIX = {
-	node: [createNodeVersion('22'), createNodeVersion('24'), createNodeVersion('26')],
-};
-const E2E_PLATFORMS = ['ubuntu-latest', 'windows-latest', 'macos-latest'];
-const E2E_PLATFORM_NODE = createNodeVersion('26');
-const E2E_GRAPHQL_VERSIONS = ['16.6.0', '^16.6.0', '17.0.0'];
+import { pnpmInstall, setupNode } from './_shared/setup.ts';
+import { E2E, UNIT } from './_shared/targets.ts';
 
 export default createWorkflow(
 	({ setWorkflowName, setPermissions, setConcurrency, addTrigger, addJob, whenTrigger, when }) => {
@@ -52,7 +46,7 @@ export default createWorkflow(
 		});
 
 		const buildJob = addJob('build', ({ setName, setTimeout, add, run }) => {
-			setName('Check build');
+			setName('Build');
 			setTimeout(10);
 			add(setupNode());
 			run('pnpm build');
@@ -67,145 +61,90 @@ export default createWorkflow(
 			);
 		});
 
-		const typesJob = addJob('types', ({ setName, setTimeout, add, run }) => {
-			setName('Check types');
+		const typesJob = addJob('types', ({ setName, setTimeout, add, run, when }) => {
+			setName('Types & lint');
 			setTimeout(10);
 			add(setupNode());
-			run('pnpm check:types');
+			when(not(cancelled()), () => {
+				run('Check types', 'pnpm check:types');
+				run('Check linting', 'pnpm check:linting');
+				run('Check formatting', 'pnpm check:formatting');
+			});
 		});
 
-		const lintJob = addJob('lint', ({ setName, setTimeout, add, run }) => {
-			setName('Check linting');
-			setTimeout(10);
-			add(setupNode());
-			run('pnpm check:linting');
-		});
-
-		addJob('formatting', ({ setName, setTimeout, add, run }) => {
-			setName('Check formatting');
-			setTimeout(10);
-			add(setupNode());
-			run('pnpm check:formatting');
-		});
-
-		const depsJob = addJob('dependencies', ({ setName, setTimeout, add, run }) => {
-			setName('Check dependencies');
-			setTimeout(10);
-			add(setupNode());
-			run('pnpm check:deps');
-		});
-
-		const constraintsJob = addJob('constraints', ({ setName, setTimeout, add, run }) => {
-			setName('Check package constraints');
-			setTimeout(10);
-			add(setupNode());
-			run('pnpm check:workspaces');
-		});
-
-		const lockfileJob = addJob('dedupe', ({ setName, setTimeout, add, run }) => {
-			setName('Check duplicate dependencies');
+		const workspaceJob = addJob('workspace', ({ setName, setTimeout, add, run, when }) => {
+			setName('Workspace');
 			setTimeout(10);
 			add(setupNode({ verifyLockfile: true }));
-			run('pnpm dedupe --check');
+			when(not(cancelled()), () => {
+				run('Check dependencies', 'pnpm check:deps');
+				run('Check package constraints', 'pnpm check:workspaces');
+				run('Check duplicate dependencies', 'pnpm dedupe --check');
+				run('Build examples', 'pnpm examples:build');
+				run('Check examples types', 'pnpm examples:types');
+			});
 		});
 
-		const buildExamplesJob = addJob('build-examples', ({ setName, setTimeout, add, run }) => {
-			setName('Check examples');
-			setTimeout(10);
-			add(setupNode());
-			run('pnpm examples:build');
-			run('pnpm examples:types');
-		});
-
-		const testsJob = addJob('tests', ({ setName, setTimeout, add, run }) => {
-			const matrix = add(
-				setNodeBuildMatrix(
-					{
-						pr: PR_TEST_MATRIX,
-						default: MAIN_TEST_MATRIX,
-					},
-					{ failFast: false },
-				),
-			);
-			setName(`Check tests - Node ${matrix.node}`);
+		const unitJob = addJob('unit', ({ setName, setTimeout, setMachineType, add, run, when }) => {
+			const matrix = add(setTargetMatrix('Unit', UNIT, { failFast: false }));
+			setName(`${matrix.name}`);
+			setMachineType(`${matrix.os}`);
 			setTimeout(10);
 			add(redisService(65535));
 			add(valkeyService(65534));
 			add(redisHttpService(60080));
 			add(setupNode({ node: matrix }));
+			when(neq(matrix.graphql, ''), () => {
+				run(interpolate`pnpm builder project set-catalog graphql ${matrix.graphql}`);
+				add(pnpmInstall({ allowLockfileUpdate: true }));
+			});
 			run('pnpm check:tests');
 		});
 
-		const e2eNodeJob = addJob('e2e-node', ({ setName, setTimeout, add }) => {
-			const matrix = add(
-				setNodeBuildMatrix(
-					{
-						pr: PR_TEST_MATRIX,
-						default: MAIN_TEST_MATRIX,
-					},
-					{ failFast: false },
-				),
-			);
-			setName(`Check e2e tests - Node ${matrix.node}`);
-			setTimeout(10);
-			add(
-				e2e({
-					buildJob,
-					node: matrix,
-				}),
-			);
-		});
-
-		const e2eGraphqlJob = addJob('e2e-graphql', ({ setName, setTimeout, add }) => {
-			const matrix = add(({ setBuildMatrix }) =>
-				setBuildMatrix({ graphql: E2E_GRAPHQL_VERSIONS }, { failFast: false }),
-			);
-			setName(`Check e2e tests - GraphQL ${matrix.graphql}`);
-			setTimeout(10);
-			add(
-				e2e({
-					buildJob,
-					graphql: matrix.graphql,
-				}),
-			);
-		});
-
-		const e2ePlatformJob = addJob(
-			'e2e-platform',
-			({ setName, setTimeout, add, setBuildMatrix, setMachineType }) => {
-				const matrix = setBuildMatrix(
-					{
-						platform: E2E_PLATFORMS,
-					},
-					{
-						failFast: false,
-					},
-				);
-				setMachineType(`${matrix.platform}`);
-				setName(`Check e2e tests - ${matrix.platform}`);
+		const e2eJob = addJob(
+			'e2e',
+			({ setName, setTimeout, setMachineType, addDependencies, add, run, when }) => {
+				const matrix = add(setTargetMatrix('E2E', E2E, { failFast: false }));
+				setName(`${matrix.name}`);
+				setMachineType(`${matrix.os}`);
 				setTimeout(10);
+				addDependencies(buildJob);
+				add(setupNode({ node: matrix }));
 				add(
-					e2e({
-						buildJob,
-						node: E2E_PLATFORM_NODE,
+					useDownloadArtifact({
+						stepName: 'Download package dist',
+						name: 'package-dist',
+						path: 'packages',
 					}),
 				);
+				run('pnpm builder project use-dist');
+				when(neq(matrix.graphql, ''), () => {
+					run(interpolate`pnpm builder project set-catalog graphql ${matrix.graphql}`);
+				});
+				add(pnpmInstall({ allowLockfileUpdate: true }));
+				run('pnpm check:e2e:setup');
+				run('pnpm check:e2e:run');
 			},
 		);
 
-		const releaseDependencies = [
-			buildJob,
-			typesJob,
-			lintJob,
-			depsJob,
-			constraintsJob,
-			lockfileJob,
-			testsJob,
-			e2eNodeJob,
-			e2eGraphqlJob,
-			e2ePlatformJob,
-			buildExamplesJob,
-		];
+		const checks = [buildJob, typesJob, workspaceJob, unitJob, e2eJob];
+
+		when(always(), () => {
+			addJob('all-checks', ({ setName, setTimeout, addDependencies, run }) => {
+				setName('All checks');
+				setTimeout(5);
+				addDependencies(...checks);
+				run(
+					'Check job results',
+					`echo "$NEEDS" | jq -e 'map_values(.result) | ., all(. == "success")'`,
+					{
+						env: {
+							NEEDS: toJSON(needs),
+						},
+					},
+				);
+			});
+		});
 
 		whenTrigger('push', (event) => {
 			when(
@@ -235,7 +174,7 @@ export default createWorkflow(
 								'pull-requests': 'write',
 								'id-token': 'write',
 							});
-							addDependencies(...releaseDependencies);
+							addDependencies(...checks);
 							setName('Publish packages or open PR');
 							setTimeout(30);
 							add(setupNode());
@@ -293,7 +232,7 @@ export default createWorkflow(
 						setPermissions({
 							'id-token': 'write',
 						});
-						addDependencies(...releaseDependencies);
+						addDependencies(...checks);
 						setName('Publish snapshot packages');
 						setTimeout(30);
 						add(setupNode());

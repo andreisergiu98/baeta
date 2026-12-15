@@ -18,7 +18,7 @@ on:
         default: alpha
 jobs:
   build:
-    name: Check build
+    name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -59,7 +59,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   types:
-    name: Check types
+    name: Types & lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -91,145 +91,17 @@ jobs:
       - name: Prune pnpm store
         if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
         run: pnpm store prune
-      - run: pnpm check:types
-  lint:
-    name: Check linting
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Git Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Setup Node 24
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: "24"
-          check-latest: true
-          package-manager-cache: false
-      - name: Enable Corepack
-        run: corepack enable
-        shell: bash
-      - name: Get pnpm store path
-        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
-        shell: bash
-        id: step_4
-      - name: Setup pnpm store cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ steps.step_4.outputs.path }}
-          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: pnpm-store-v1-${{ runner.os }}-
-        id: step_5
-      - run: pnpm install --frozen-lockfile
-        env:
-          PNPM_CONFIG_TRUST_LOCKFILE: "true"
-      - name: Prune pnpm store
-        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
-        run: pnpm store prune
-      - run: pnpm check:linting
-  formatting:
-    name: Check formatting
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Git Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Setup Node 24
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: "24"
-          check-latest: true
-          package-manager-cache: false
-      - name: Enable Corepack
-        run: corepack enable
-        shell: bash
-      - name: Get pnpm store path
-        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
-        shell: bash
-        id: step_4
-      - name: Setup pnpm store cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ steps.step_4.outputs.path }}
-          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: pnpm-store-v1-${{ runner.os }}-
-        id: step_5
-      - run: pnpm install --frozen-lockfile
-        env:
-          PNPM_CONFIG_TRUST_LOCKFILE: "true"
-      - name: Prune pnpm store
-        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
-        run: pnpm store prune
-      - run: pnpm check:formatting
-  dependencies:
-    name: Check dependencies
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Git Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Setup Node 24
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: "24"
-          check-latest: true
-          package-manager-cache: false
-      - name: Enable Corepack
-        run: corepack enable
-        shell: bash
-      - name: Get pnpm store path
-        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
-        shell: bash
-        id: step_4
-      - name: Setup pnpm store cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ steps.step_4.outputs.path }}
-          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: pnpm-store-v1-${{ runner.os }}-
-        id: step_5
-      - run: pnpm install --frozen-lockfile
-        env:
-          PNPM_CONFIG_TRUST_LOCKFILE: "true"
-      - name: Prune pnpm store
-        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
-        run: pnpm store prune
-      - run: pnpm check:deps
-  constraints:
-    name: Check package constraints
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Git Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Setup Node 24
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: "24"
-          check-latest: true
-          package-manager-cache: false
-      - name: Enable Corepack
-        run: corepack enable
-        shell: bash
-      - name: Get pnpm store path
-        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
-        shell: bash
-        id: step_4
-      - name: Setup pnpm store cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ steps.step_4.outputs.path }}
-          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: pnpm-store-v1-${{ runner.os }}-
-        id: step_5
-      - run: pnpm install --frozen-lockfile
-        env:
-          PNPM_CONFIG_TRUST_LOCKFILE: "true"
-      - name: Prune pnpm store
-        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
-        run: pnpm store prune
-      - run: pnpm check:workspaces
-  dedupe:
-    name: Check duplicate dependencies
+      - name: Check types
+        if: ${{ !cancelled() }}
+        run: pnpm check:types
+      - name: Check linting
+        if: ${{ !cancelled() }}
+        run: pnpm check:linting
+      - name: Check formatting
+        if: ${{ !cancelled() }}
+        run: pnpm check:formatting
+  workspace:
+    name: Workspace
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -261,53 +133,44 @@ jobs:
       - name: Prune pnpm store
         if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
         run: pnpm store prune
-      - run: pnpm dedupe --check
-  build-examples:
-    name: Check examples
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Git Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Setup Node 24
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: "24"
-          check-latest: true
-          package-manager-cache: false
-      - name: Enable Corepack
-        run: corepack enable
-        shell: bash
-      - name: Get pnpm store path
-        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
-        shell: bash
-        id: step_4
-      - name: Setup pnpm store cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ steps.step_4.outputs.path }}
-          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: pnpm-store-v1-${{ runner.os }}-
-        id: step_5
-      - run: pnpm install --frozen-lockfile
-        env:
-          PNPM_CONFIG_TRUST_LOCKFILE: "true"
-      - name: Prune pnpm store
-        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
-        run: pnpm store prune
-      - run: pnpm examples:build
-      - run: pnpm examples:types
-  tests:
-    name: Check tests - Node ${{ matrix.node }}
-    runs-on: ubuntu-latest
+      - name: Check dependencies
+        if: ${{ !cancelled() }}
+        run: pnpm check:deps
+      - name: Check package constraints
+        if: ${{ !cancelled() }}
+        run: pnpm check:workspaces
+      - name: Check duplicate dependencies
+        if: ${{ !cancelled() }}
+        run: pnpm dedupe --check
+      - name: Build examples
+        if: ${{ !cancelled() }}
+        run: pnpm examples:build
+      - name: Check examples types
+        if: ${{ !cancelled() }}
+        run: pnpm examples:types
+  unit:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       matrix:
-        node: ${{ fromJSON(github.event_name == 'pull_request' && '["22"]' ||
-          '["22","24","26"]') }}
-        include: ${{ fromJSON(github.event_name == 'pull_request' &&
-          '[{"node":"22","version":"22"}]' ||
-          '[{"node":"22","version":"22"},{"node":"24","version":"24"},{"node":"26","version":"26"}]')
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"Unit
+          (Node
+          22)","os":"ubuntu-latest","node":"22","version":"22","graphql":""},{"name":"Unit
+          (GraphQL
+          16.6.0)","os":"ubuntu-latest","node":"24","version":"24","graphql":"16.6.0"}]'
+          || '[{"name":"Unit (Node
+          22)","os":"ubuntu-latest","node":"22","version":"22","graphql":""},{"name":"Unit
+          (Node
+          24)","os":"ubuntu-latest","node":"24","version":"24","graphql":""},{"name":"Unit
+          (Node
+          26)","os":"ubuntu-latest","node":"26","version":"26","graphql":""},{"name":"Unit
+          (GraphQL
+          16.6.0)","os":"ubuntu-latest","node":"24","version":"24","graphql":"16.6.0"},{"name":"Unit
+          (GraphQL
+          ^16)","os":"ubuntu-latest","node":"24","version":"24","graphql":"^16"},{"name":"Unit
+          (GraphQL
+          17.0.0)","os":"ubuntu-latest","node":"24","version":"24","graphql":"17.0.0"}]')
           }}
       fail-fast: false
     services:
@@ -364,20 +227,44 @@ jobs:
       - name: Prune pnpm store
         if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
         run: pnpm store prune
+      - if: ${{ matrix.graphql != '' }}
+        run: pnpm builder project set-catalog graphql ${{ matrix.graphql }}
+      - if: ${{ matrix.graphql != '' }}
+        run: pnpm install --no-frozen-lockfile
+        env:
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
       - run: pnpm check:tests
-  e2e-node:
-    name: Check e2e tests - Node ${{ matrix.node }}
+  e2e:
+    name: ${{ matrix.name }}
     needs:
       - build
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
       matrix:
-        node: ${{ fromJSON(github.event_name == 'pull_request' && '["22"]' ||
-          '["22","24","26"]') }}
-        include: ${{ fromJSON(github.event_name == 'pull_request' &&
-          '[{"node":"22","version":"22"}]' ||
-          '[{"node":"22","version":"22"},{"node":"24","version":"24"},{"node":"26","version":"26"}]')
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"E2E
+          (Node
+          22)","os":"ubuntu-latest","node":"22","version":"22","graphql":""},{"name":"E2E
+          (Windows)","os":"windows-latest","node":"24","version":"24","graphql":""},{"name":"E2E
+          (macOS)","os":"macos-latest","node":"24","version":"24","graphql":""},{"name":"E2E
+          (GraphQL
+          16.6.0)","os":"ubuntu-latest","node":"24","version":"24","graphql":"16.6.0"},{"name":"E2E
+          (GraphQL
+          17.0.0)","os":"ubuntu-latest","node":"24","version":"24","graphql":"17.0.0"}]'
+          || '[{"name":"E2E (Node
+          22)","os":"ubuntu-latest","node":"22","version":"22","graphql":""},{"name":"E2E
+          (Node
+          24)","os":"ubuntu-latest","node":"24","version":"24","graphql":""},{"name":"E2E
+          (Node
+          26)","os":"ubuntu-latest","node":"26","version":"26","graphql":""},{"name":"E2E
+          (Windows)","os":"windows-latest","node":"24","version":"24","graphql":""},{"name":"E2E
+          (macOS)","os":"macos-latest","node":"24","version":"24","graphql":""},{"name":"E2E
+          (GraphQL
+          16.6.0)","os":"ubuntu-latest","node":"24","version":"24","graphql":"16.6.0"},{"name":"E2E
+          (GraphQL
+          ^16)","os":"ubuntu-latest","node":"24","version":"24","graphql":"^16"},{"name":"E2E
+          (GraphQL
+          17.0.0)","os":"ubuntu-latest","node":"24","version":"24","graphql":"17.0.0"}]')
           }}
       fail-fast: false
     steps:
@@ -415,132 +302,37 @@ jobs:
           name: package-dist
           path: packages
       - run: pnpm builder project use-dist
+      - if: ${{ matrix.graphql != '' }}
+        run: pnpm builder project set-catalog graphql ${{ matrix.graphql }}
       - run: pnpm install --no-frozen-lockfile
         env:
           PNPM_CONFIG_TRUST_LOCKFILE: "true"
       - run: pnpm check:e2e:setup
       - run: pnpm check:e2e:run
-  e2e-graphql:
-    name: Check e2e tests - GraphQL ${{ matrix.graphql }}
+  all-checks:
+    name: All checks
     needs:
       - build
+      - types
+      - workspace
+      - unit
+      - e2e
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      matrix:
-        graphql:
-          - 16.6.0
-          - ^16.6.0
-          - 17.0.0
-      fail-fast: false
+    if: ${{ always() }}
+    timeout-minutes: 5
     steps:
-      - name: Git Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Setup Node 24
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: "24"
-          check-latest: true
-          package-manager-cache: false
-      - name: Enable Corepack
-        run: corepack enable
-        shell: bash
-      - name: Get pnpm store path
-        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
-        shell: bash
-        id: step_4
-      - name: Setup pnpm store cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ steps.step_4.outputs.path }}
-          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: pnpm-store-v1-${{ runner.os }}-
-        id: step_5
-      - run: pnpm install --frozen-lockfile
+      - name: Check job results
+        run: echo "$NEEDS" | jq -e 'map_values(.result) | ., all(. == "success")'
         env:
-          PNPM_CONFIG_TRUST_LOCKFILE: "true"
-      - name: Prune pnpm store
-        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
-        run: pnpm store prune
-      - name: Download package dist
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: package-dist
-          path: packages
-      - run: pnpm builder project use-dist
-      - run: pnpm builder project set-catalog graphql ${{ matrix.graphql }}
-      - run: pnpm install --no-frozen-lockfile
-        env:
-          PNPM_CONFIG_TRUST_LOCKFILE: "true"
-      - run: pnpm check:e2e:setup
-      - run: pnpm check:e2e:run
-  e2e-platform:
-    name: Check e2e tests - ${{ matrix.platform }}
-    needs:
-      - build
-    runs-on: ${{ matrix.platform }}
-    timeout-minutes: 10
-    strategy:
-      matrix:
-        platform:
-          - ubuntu-latest
-          - windows-latest
-          - macos-latest
-      fail-fast: false
-    steps:
-      - name: Git Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Setup Node 26
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: "26"
-          check-latest: true
-          package-manager-cache: false
-      - name: Enable Corepack
-        run: corepack enable
-        shell: bash
-      - name: Get pnpm store path
-        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
-        shell: bash
-        id: step_4
-      - name: Setup pnpm store cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ steps.step_4.outputs.path }}
-          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
-          restore-keys: pnpm-store-v1-${{ runner.os }}-
-        id: step_5
-      - run: pnpm install --frozen-lockfile
-        env:
-          PNPM_CONFIG_TRUST_LOCKFILE: "true"
-      - name: Prune pnpm store
-        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
-        run: pnpm store prune
-      - name: Download package dist
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: package-dist
-          path: packages
-      - run: pnpm builder project use-dist
-      - run: pnpm install --no-frozen-lockfile
-        env:
-          PNPM_CONFIG_TRUST_LOCKFILE: "true"
-      - run: pnpm check:e2e:setup
-      - run: pnpm check:e2e:run
+          NEEDS: ${{ toJSON(needs) }}
   publish:
     name: Publish packages or open PR
     needs:
       - build
       - types
-      - lint
-      - dependencies
-      - constraints
-      - dedupe
-      - tests
-      - e2e-node
-      - e2e-graphql
-      - e2e-platform
-      - build-examples
+      - workspace
+      - unit
+      - e2e
     runs-on: ubuntu-latest
     if: ${{ (github.event_name == 'push') && (((github.event.ref ==
       'refs/heads/main') || (github.event.ref == 'refs/heads/next')) &&
@@ -616,15 +408,9 @@ jobs:
     needs:
       - build
       - types
-      - lint
-      - dependencies
-      - constraints
-      - dedupe
-      - tests
-      - e2e-node
-      - e2e-graphql
-      - e2e-platform
-      - build-examples
+      - workspace
+      - unit
+      - e2e
     runs-on: ubuntu-latest
     if: ${{ (github.event_name == 'workflow_dispatch') && (github.repository ==
       'andreisergiu98/baeta') }}

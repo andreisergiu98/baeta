@@ -2,10 +2,8 @@ import { build } from '@baeta/builder/bundler';
 
 export async function bundleTest() {
 	await build({
-		entryPoints: ['__test__/create-env.ts'],
-		outfile: './dist/create-env.js',
+		input: '__test__/create-env.ts',
 		external: ['cloudflare:workers'],
-		format: 'esm',
-		bundle: true,
+		output: { file: './dist/create-env.js', format: 'esm' },
 	});
 }

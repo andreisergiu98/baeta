@@ -2905,9 +2905,6 @@ importers:
       citty:
         specifier: ^0.2.2
         version: 0.2.2
-      esbuild:
-        specifier: ^0.28.2
-        version: 0.28.2
       execa:
         specifier: ^10.2.1
         version: 10.2.1
@@ -2929,6 +2926,9 @@ importers:
       publint:
         specifier: ^0.3.25
         version: 0.3.25
+      rolldown:
+        specifier: ^1.5.0
+        version: 1.5.0
       tsdown:
         specifier: ^0.23.10
         version: 0.23.10(@arethetypeswrong/core@0.18.5)(publint@0.3.25)(typescript@7.1.1-rc)

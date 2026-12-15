@@ -1,5 +1,17 @@
 # @baeta/complexity
 
+## 2.0.0-next.19
+
+### Minor Changes
+
+- Support custom root types declared with `schema { query mutation subscription }`. The generated sources now include `roots`, which `createApplication` requires and checks against the schema. by [@andreisergiu98](https://github.com/andreisergiu98) in [#692](https://github.com/andreisergiu98/baeta/pull/692)
+
+### Patch Changes
+
+- Updated dependencies [[`1f7d6cd`](https://github.com/andreisergiu98/baeta/commit/1f7d6cdf9ffdba0fc9d8f10b1fcbeba39c992faa), [`498d138`](https://github.com/andreisergiu98/baeta/commit/498d1380eecdbf66370243194be768b1b8a821db), [`c143c07`](https://github.com/andreisergiu98/baeta/commit/c143c07bd29c7725b979a06de684bea80b93644b)]:
+  - @baeta/core@2.0.0-next.19
+  - @baeta/promises@2.0.0-next.19
+
 ## 2.0.0-next.18
 
 ### Patch Changes

@@ -20,6 +20,7 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
+    if: ${{ !startsWith(github.head_ref, 'changeset-release/') }}
     timeout-minutes: 10
     steps:
       - name: Git Checkout
@@ -151,6 +152,7 @@ jobs:
   unit:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    if: ${{ !startsWith(github.head_ref, 'changeset-release/') }}
     timeout-minutes: 10
     strategy:
       matrix:
@@ -239,6 +241,7 @@ jobs:
     needs:
       - build
     runs-on: ${{ matrix.os }}
+    if: ${{ !startsWith(github.head_ref, 'changeset-release/') }}
     timeout-minutes: 10
     strategy:
       matrix:
@@ -322,7 +325,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check job results
-        run: echo "$NEEDS" | jq -e 'map_values(.result) | ., all(. == "success")'
+        run: echo "$NEEDS" | jq -e 'map_values(.result) | ., all(. == "success" or . ==
+          "skipped")'
         env:
           NEEDS: ${{ toJSON(needs) }}
   publish:

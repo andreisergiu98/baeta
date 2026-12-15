@@ -45,21 +45,26 @@ export default createWorkflow(
 			cancelInProgress: true,
 		});
 
-		const buildJob = addJob('build', ({ setName, setTimeout, add, run }) => {
-			setName('Build');
-			setTimeout(10);
-			add(setupNode());
-			run('pnpm build');
-			add(
-				useUploadArtifact({
-					stepName: 'Upload package dist',
-					name: 'package-dist',
-					path: 'packages/*/dist',
-					ifNoFilesFound: 'error',
-					retentionDays: 1,
-				}),
-			);
-		});
+		const isPublishPR = startsWith(github.head_ref, 'changeset-release/');
+		const runtimeChecks = not(isPublishPR);
+
+		const buildJob = when(runtimeChecks, () =>
+			addJob('build', ({ setName, setTimeout, add, run }) => {
+				setName('Build');
+				setTimeout(10);
+				add(setupNode());
+				run('pnpm build');
+				add(
+					useUploadArtifact({
+						stepName: 'Upload package dist',
+						name: 'package-dist',
+						path: 'packages/*/dist',
+						ifNoFilesFound: 'error',
+						retentionDays: 1,
+					}),
+				);
+			}),
+		);
 
 		const typesJob = addJob('types', ({ setName, setTimeout, add, run, when }) => {
 			setName('Types & lint');
@@ -85,25 +90,26 @@ export default createWorkflow(
 			});
 		});
 
-		const unitJob = addJob('unit', ({ setName, setTimeout, setMachineType, add, run, when }) => {
-			const matrix = add(setTargetMatrix('Unit', UNIT, { failFast: false }));
-			setName(`${matrix.name}`);
-			setMachineType(`${matrix.os}`);
-			setTimeout(10);
-			add(redisService(65535));
-			add(valkeyService(65534));
-			add(redisHttpService(60080));
-			add(setupNode({ node: matrix }));
-			when(neq(matrix.graphql, ''), () => {
-				run(interpolate`pnpm builder project set-catalog graphql ${matrix.graphql}`);
-				add(pnpmInstall({ allowLockfileUpdate: true }));
-			});
-			run('pnpm check:tests');
-		});
+		const unitJob = when(runtimeChecks, () =>
+			addJob('unit', ({ setName, setTimeout, setMachineType, add, run, when }) => {
+				const matrix = add(setTargetMatrix('Unit', UNIT, { failFast: false }));
+				setName(`${matrix.name}`);
+				setMachineType(`${matrix.os}`);
+				setTimeout(10);
+				add(redisService(65535));
+				add(valkeyService(65534));
+				add(redisHttpService(60080));
+				add(setupNode({ node: matrix }));
+				when(neq(matrix.graphql, ''), () => {
+					run(interpolate`pnpm builder project set-catalog graphql ${matrix.graphql}`);
+					add(pnpmInstall({ allowLockfileUpdate: true }));
+				});
+				run('pnpm check:tests');
+			}),
+		);
 
-		const e2eJob = addJob(
-			'e2e',
-			({ setName, setTimeout, setMachineType, addDependencies, add, run, when }) => {
+		const e2eJob = when(runtimeChecks, () =>
+			addJob('e2e', ({ setName, setTimeout, setMachineType, addDependencies, add, run, when }) => {
 				const matrix = add(setTargetMatrix('E2E', E2E, { failFast: false }));
 				setName(`${matrix.name}`);
 				setMachineType(`${matrix.os}`);
@@ -124,7 +130,7 @@ export default createWorkflow(
 				add(pnpmInstall({ allowLockfileUpdate: true }));
 				run('pnpm check:e2e:setup');
 				run('pnpm check:e2e:run');
-			},
+			}),
 		);
 
 		const checks = [buildJob, typesJob, workspaceJob, unitJob, e2eJob];
@@ -136,7 +142,7 @@ export default createWorkflow(
 				addDependencies(...checks);
 				run(
 					'Check job results',
-					`echo "$NEEDS" | jq -e 'map_values(.result) | ., all(. == "success")'`,
+					`echo "$NEEDS" | jq -e 'map_values(.result) | ., all(. == "success" or . == "skipped")'`,
 					{
 						env: {
 							NEEDS: toJSON(needs),

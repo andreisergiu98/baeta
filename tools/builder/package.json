@@ -56,7 +56,6 @@
     "@types/node": "catalog:dev",
     "c8": "^12.0.0",
     "citty": "^0.2.2",
-    "esbuild": "^0.28.2",
     "execa": "^10.2.1",
     "log-symbols": "^7.0.1",
     "marked": "^18.4.1",
@@ -64,6 +63,7 @@
     "oxc-parser": "^0.162.0",
     "pathe": "^2.0.3",
     "publint": "^0.3.25",
+    "rolldown": "^1.5.0",
     "tsdown": "^0.23.10",
     "typescript": "catalog:dev",
     "zod": "^4.6.7"

@@ -7,29 +7,21 @@ import { load as loadDocusaurusTheme } from 'typedoc-docusaurus-theme';
 import type { PluginOptions as MarkdownPluginOptions } from 'typedoc-plugin-markdown';
 import { load as loadMarkdownPlugin } from 'typedoc-plugin-markdown';
 
-const ROOT = path.resolve(import.meta.dirname, '../..');
-const DOCS_DIR = path.join(ROOT, 'website/docs');
-const OUT_DIR = path.join(DOCS_DIR, 'api');
-const PACKAGES_DIR = path.join(ROOT, 'packages');
+export interface ApiDocsOptions {
+	packageDirs: string[];
+	docsDir: string;
+}
 
-const noRm = process.argv.includes('--no-rm');
-
-await generateDocs();
-
-async function generateDocs() {
-	if (!noRm) {
-		await fs.rm(OUT_DIR, { recursive: true, force: true });
-	}
-
-	const packagesDir = await fs.readdir(PACKAGES_DIR, { withFileTypes: true });
-	const dirs = packagesDir.filter((dirent) => dirent.isDirectory()).map((dirent) => dirent.name);
+export async function generateApiDocs({ packageDirs, docsDir }: ApiDocsOptions): Promise<string> {
+	const outDir = path.join(docsDir, 'api');
+	await fs.rm(outDir, { recursive: true, force: true });
 
 	const plugin = [loadMarkdownPlugin, loadDocusaurusTheme] as unknown as TypeDocOptions['plugin'];
 
 	const options: TypeDocOptions & MarkdownPluginOptions & DocusaurusThemePluginOptions = {
-		out: OUT_DIR,
-		docsPath: DOCS_DIR,
-		entryPoints: dirs.map((dir) => path.join(PACKAGES_DIR, dir)),
+		out: outDir,
+		docsPath: docsDir,
+		entryPoints: packageDirs,
 		entryPointStrategy: 'packages',
 		plugin,
 		readme: 'none',
@@ -65,4 +57,6 @@ async function generateDocs() {
 	}
 
 	await app.generateOutputs(project);
+
+	return outDir;
 }

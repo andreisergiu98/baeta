@@ -1,3 +1,0 @@
-# ItemCacheKey
-
-> **ItemCacheKey** = `` `${ItemCacheKeyPrefix}:${ItemCacheKeyId}` ``

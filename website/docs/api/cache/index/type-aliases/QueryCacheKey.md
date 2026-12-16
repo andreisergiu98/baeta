@@ -1,3 +1,0 @@
-# QueryCacheKey
-
-> **QueryCacheKey** = `` `${QueryCacheKeyPrefix}:${QueryCacheKeyId}` ``

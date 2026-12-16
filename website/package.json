@@ -31,7 +31,7 @@
     "deploy": "docusaurus deploy",
     "docusaurus": "docusaurus",
     "serve": "docusaurus serve --no-open",
-    "start": "docusaurus start --no-open",
+    "start": "builder docs generate && docusaurus start --no-open",
     "swizzle": "docusaurus swizzle",
     "types": "tsc",
     "write-heading-ids": "docusaurus write-heading-ids",
@@ -45,6 +45,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@baeta/builder": "workspace:^",
     "@baeta/tsconfig": "workspace:^",
     "@docusaurus/core": "^3.10.2",
     "@docusaurus/faster": "^3.10.2",

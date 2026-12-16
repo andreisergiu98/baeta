@@ -1,3 +1,0 @@
-# micromatch
-
-> **micromatch**: `Micromatch`

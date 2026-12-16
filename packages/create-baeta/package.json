@@ -82,18 +82,5 @@
   },
   "engines": {
     "node": "^22.20.0 || ^24.0.0 || >=26.0.0"
-  },
-  "typedocOptions": {
-    "entryPoints": [
-      "./index.ts"
-    ],
-    "readme": "none",
-    "tsconfig": "./tsconfig.json",
-    "sort": [
-      "kind",
-      "instance-first",
-      "required-first",
-      "alphabetical-ignoring-documents"
-    ]
   }
 }

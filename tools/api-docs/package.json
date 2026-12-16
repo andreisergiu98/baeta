@@ -26,8 +26,11 @@
     "directory": "tools/api-docs"
   },
   "type": "module",
-  "scripts": {
-    "write": "node ./index.ts"
+  "exports": {
+    ".": {
+      "types": "./index.ts",
+      "default": "./index.ts"
+    }
   },
   "devDependencies": {
     "typedoc": "0.28.20",

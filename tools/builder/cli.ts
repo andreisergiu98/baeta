@@ -6,6 +6,15 @@ const main = defineCommand({
 		description: 'Build, check and release Baeta workspaces',
 	},
 	subCommands: {
+		docs: defineCommand({
+			meta: {
+				name: 'docs',
+				description: 'Commands for the docs website',
+			},
+			subCommands: {
+				generate: () => import('./commands/docs/generate.ts').then((m) => m.generateDocsCommand),
+			},
+		}),
 		package: defineCommand({
 			meta: {
 				name: 'package',

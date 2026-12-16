@@ -100,6 +100,8 @@ const LEGACY_GRAPHQL_WORKSPACES = [
 	'@baeta/examples-cloudflare-ws',
 ];
 
+const UNDOCUMENTED_WORKSPACES = new Set(['create-baeta']);
+
 const SEPARATE_TYPESCRIPT_WORKSPACES = new Set([
 	'@baeta/api-docs',
 	'@baeta/template-apollo',
@@ -152,7 +154,8 @@ function setMetadata(manifest: WorkspaceManifest, workspace: Workspace) {
 }
 
 function setPublicFields(manifest: WorkspaceManifest) {
-	setEntries(manifest);
+	const sourceEntries = setEntries(manifest);
+	setTypedocOptions(manifest, sourceEntries);
 
 	setField(manifest, 'files', ['dist', 'CHANGELOG.md']);
 	setField(manifest, 'sideEffects', false);
@@ -176,15 +179,6 @@ function setPublicFields(manifest: WorkspaceManifest) {
 
 	setField(manifest, 'ava.extensions', ['ts']);
 
-	setField(manifest, 'typedocOptions.sort', [
-		'kind',
-		'instance-first',
-		'required-first',
-		'alphabetical-ignoring-documents',
-	]);
-	setField(manifest, 'typedocOptions.readme', 'none');
-	setField(manifest, 'typedocOptions.tsconfig', './tsconfig.json');
-
 	if (manifest.peerDependencies?.graphql) {
 		setField(
 			manifest,
@@ -196,16 +190,16 @@ function setPublicFields(manifest: WorkspaceManifest) {
 	}
 }
 
-function setEntries(manifest: WorkspaceManifest) {
+function setEntries(manifest: WorkspaceManifest): string[] {
 	const entries = manifest.exports;
 	if (entries == null) {
 		setField(manifest, 'exports', undefined);
-		return;
+		return [];
 	}
 
 	const exports: Record<string, { types: string; default: string }> = {};
 	const publishExports: Record<string, { types: string; default: string }> = {};
-	const typedocEntries: string[] = [];
+	const sourceEntries: string[] = [];
 
 	for (const key in entries) {
 		const dir = key === '.' ? '' : key.replace('./', '');
@@ -216,12 +210,28 @@ function setEntries(manifest: WorkspaceManifest) {
 			types: `./${path.posix.join('dist', dir, 'index.d.ts')}`,
 			default: `./${path.posix.join('dist', dir, 'index.js')}`,
 		};
-		typedocEntries.push(sourceEntry);
+		sourceEntries.push(sourceEntry);
 	}
 
 	setField(manifest, 'exports', exports);
 	setField(manifest, 'publishConfig.exports', publishExports);
-	setField(manifest, 'typedocOptions.entryPoints', typedocEntries);
+	return sourceEntries;
+}
+
+function setTypedocOptions(manifest: WorkspaceManifest, entryPoints: string[]) {
+	if (UNDOCUMENTED_WORKSPACES.has(manifest.name) || entryPoints.length === 0) {
+		setField(manifest, 'typedocOptions', undefined);
+		return;
+	}
+	setField(manifest, 'typedocOptions.entryPoints', entryPoints);
+	setField(manifest, 'typedocOptions.readme', 'none');
+	setField(manifest, 'typedocOptions.tsconfig', './tsconfig.json');
+	setField(manifest, 'typedocOptions.sort', [
+		'kind',
+		'instance-first',
+		'required-first',
+		'alphabetical-ignoring-documents',
+	]);
 }
 
 function setExampleScripts(manifest: WorkspaceManifest, name: string) {

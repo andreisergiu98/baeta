@@ -62,6 +62,8 @@ function buildWebsite(withRelease: boolean): Steps {
 			add(setupNode());
 		}
 
+		run('pnpm docs:generate');
+
 		run('pnpm docs:build');
 
 		if (withRelease) {

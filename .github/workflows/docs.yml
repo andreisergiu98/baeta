@@ -52,6 +52,7 @@ jobs:
       - name: Prune pnpm store
         if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
         run: pnpm store prune
+      - run: pnpm docs:generate
       - run: pnpm docs:build
     permissions:
       contents: read
@@ -90,6 +91,7 @@ jobs:
       - name: Prune pnpm store
         if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
         run: pnpm store prune
+      - run: pnpm docs:generate
       - run: pnpm docs:build
       - name: Deploy website
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453

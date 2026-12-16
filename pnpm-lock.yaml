@@ -2878,6 +2878,9 @@ importers:
       '@arethetypeswrong/core':
         specifier: ^0.18.5
         version: 0.18.5
+      '@baeta/api-docs':
+        specifier: workspace:^
+        version: link:../api-docs
       '@baeta/tsconfig':
         specifier: workspace:^
         version: link:../tsconfig
@@ -3016,6 +3019,9 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@baeta/builder':
+        specifier: workspace:^
+        version: link:../tools/builder
       '@baeta/tsconfig':
         specifier: workspace:^
         version: link:../tools/tsconfig

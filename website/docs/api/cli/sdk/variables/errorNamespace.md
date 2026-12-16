@@ -1,3 +1,0 @@
-# errorNamespace
-
-> `const` **errorNamespace**: `string`

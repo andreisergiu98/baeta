@@ -1,3 +1,0 @@
-# default
-
-> `const` **default**: `NodePath`

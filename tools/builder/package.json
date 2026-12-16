@@ -47,6 +47,7 @@
   "devDependencies": {
     "@actions/github": "^9.1.1",
     "@arethetypeswrong/core": "^0.18.5",
+    "@baeta/api-docs": "workspace:^",
     "@baeta/tsconfig": "workspace:^",
     "@baeta/workspace": "workspace:^",
     "@baeta/workspace-config": "workspace:^",

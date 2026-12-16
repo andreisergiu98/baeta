@@ -13,14 +13,23 @@ import {
 	startsWith,
 	toJSON,
 } from 'github-actions-workflow-builder/lib/expression';
-import { useChangesets, useDownloadArtifact, useUploadArtifact } from './_shared/actions.ts';
+import {
+	useChangesets,
+	useDownloadArtifact,
+	useDeployPages,
+	useUploadArtifact,
+	useUploadPagesArtifact,
+} from './_shared/actions.ts';
 import { useBaetaBotToken } from './_shared/bot-token.ts';
+import { jobNeeds, setJobEnvironment } from './_shared/jobs.ts';
 import { setTargetMatrix } from './_shared/matrix.ts';
 import { redisHttpService, redisService, valkeyService } from './_shared/services.ts';
 import { pnpmInstall, setupNode } from './_shared/setup.ts';
 import { E2E, UNIT } from './_shared/targets.ts';
 
-export default createWorkflow(
+const WEBSITE_BRANCH = 'next';
+
+const workflow = createWorkflow(
 	({ setWorkflowName, setPermissions, setConcurrency, addTrigger, addJob, whenTrigger, when }) => {
 		setPermissions({
 			contents: 'read',
@@ -133,7 +142,26 @@ export default createWorkflow(
 			}),
 		);
 
-		const checks = [buildJob, typesJob, workspaceJob, unitJob, e2eJob];
+		const websiteJob = when(runtimeChecks, () =>
+			addJob('website', ({ setName, setTimeout, add, run, when }) => {
+				setName('Website');
+				setTimeout(15);
+				add(setupNode());
+				run('Generate API reference', 'pnpm docs:generate');
+				run('Check types', 'pnpm docs:types');
+				run('Build website', 'pnpm docs:build');
+				when(eq(github.ref, `refs/heads/${WEBSITE_BRANCH}`), () => {
+					add(
+						useUploadPagesArtifact({
+							stepName: 'Upload website',
+							path: 'website/build',
+						}),
+					);
+				});
+			}),
+		);
+
+		const checks = [buildJob, typesJob, workspaceJob, unitJob, e2eJob, websiteJob];
 
 		when(always(), () => {
 			addJob('all-checks', ({ setName, setTimeout, addDependencies, run }) => {
@@ -159,7 +187,7 @@ export default createWorkflow(
 					eq(github.repository, 'andreisergiu98/baeta'),
 				),
 				() => {
-					addJob(
+					const publishJob = addJob(
 						'publish',
 						({
 							setName,
@@ -196,9 +224,9 @@ export default createWorkflow(
 								},
 							);
 
-							when(eq(branchTip.outputs.isTip, true), () => {
+							const changesets = when(eq(branchTip.outputs.isTip, true), () => {
 								const getToken = add(useBaetaBotToken());
-								add(
+								return add(
 									useChangesets({
 										publishCommand:
 											'pnpm builder release publish --ci --create-release --create-tags --check-branch=${{ github.ref_name }}',
@@ -211,6 +239,36 @@ export default createWorkflow(
 									}),
 								);
 							});
+
+							return {
+								isRelease: changesets.isRelease,
+							};
+						},
+					);
+
+					when(
+						and(
+							eq(github.ref, `refs/heads/${WEBSITE_BRANCH}`),
+							eq(jobNeeds(publishJob).outputs.isRelease, true),
+						),
+						() => {
+							addJob(
+								'deploy-website',
+								({ setName, setTimeout, setPermissions, setConcurrency, addDependencies, add }) => {
+									setName('Deploy website');
+									setTimeout(10);
+									setConcurrency({
+										group: 'deploy-website',
+										cancelInProgress: false,
+									});
+									setPermissions({
+										pages: 'write',
+										'id-token': 'write',
+									});
+									addDependencies(publishJob);
+									add(useDeployPages({ stepName: 'Deploy website' }));
+								},
+							);
 						},
 					);
 				},
@@ -300,3 +358,10 @@ export default createWorkflow(
 		});
 	},
 );
+
+setJobEnvironment(workflow, 'deploy-website', {
+	name: 'github-pages',
+	url: 'https://baeta.io',
+});
+
+export default workflow;

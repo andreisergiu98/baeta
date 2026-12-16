@@ -17,7 +17,8 @@ const actions = {
 	downloadArtifact: 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333', // v8.0.2
 	changesets: 'changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d', // v1.9.0
 	dockerLogin: 'docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550', // v4.8.0
-	ghPages: 'peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453', // v4.1.0
+	uploadPagesArtifact: 'actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9', // v5.0.0
+	deployPages: 'actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346', // v5.0.1
 	renovate: 'renovatebot/github-action@cd01a7e29b5091242878d716318b19d554f7ee30', // v48.0.3
 	socket: 'SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6', // v1.4.0
 };
@@ -304,44 +305,57 @@ export interface UseChangesetsOptions {
 	createReleaseToken: Expression<string>;
 }
 
-export function useChangesets(options: UseChangesetsOptions): Steps {
+export function useChangesets(
+	options: UseChangesetsOptions,
+): Steps<{ isRelease: Expression<boolean> }> {
 	return ({ use }) => {
-		use(options.stepName || 'Run @changesets/action', actions.changesets, {
-			with: {
-				publish: options.publishCommand,
-				version: options.versionCommand,
-				commit: options.commitMessage,
-				title: options.prTitle,
-				prDraft: options.prDraft,
-				commitMode: 'github-api',
-				createGithubReleases: false,
+		const { outputs } = use<{ hasChangesets: string }>(
+			options.stepName || 'Run @changesets/action',
+			actions.changesets,
+			{
+				with: {
+					publish: options.publishCommand,
+					version: options.versionCommand,
+					commit: options.commitMessage,
+					title: options.prTitle,
+					prDraft: options.prDraft,
+					commitMode: 'github-api',
+					createGithubReleases: false,
+				},
+				env: {
+					GITHUB_TOKEN: options.createPRToken,
+					RELEASE_GITHUB_TOKEN: options.createReleaseToken,
+				},
 			},
-			env: {
-				GITHUB_TOKEN: options.createPRToken,
-				RELEASE_GITHUB_TOKEN: options.createReleaseToken,
+		);
+		return {
+			isRelease: eq(outputs.hasChangesets, 'false'),
+		};
+	};
+}
+
+export interface UseUploadPagesArtifactOptions {
+	stepName?: string;
+	path: Expression<string>;
+}
+
+export function useUploadPagesArtifact(options: UseUploadPagesArtifactOptions): Steps {
+	return ({ use }) => {
+		use(options.stepName || 'Upload Pages Artifact', actions.uploadPagesArtifact, {
+			with: {
+				path: options.path,
 			},
 		});
 	};
 }
 
-export interface UseGhPagesOptions {
+export interface UseDeployPagesOptions {
 	stepName?: string;
-	githubToken: Expression<string>;
-	publishDir: Expression<string>;
-	userName: Expression<string>;
-	userEmail: Expression<string>;
 }
 
-export function useGhPages(options: UseGhPagesOptions): Steps {
+export function useDeployPages(options: UseDeployPagesOptions = {}): Steps {
 	return ({ use }) => {
-		use(options.stepName || 'Deploy to GitHub Pages', actions.ghPages, {
-			with: {
-				github_token: options.githubToken,
-				publish_dir: options.publishDir,
-				user_name: options.userName,
-				user_email: options.userEmail,
-			},
-		});
+		use(options.stepName || 'Deploy to GitHub Pages', actions.deployPages);
 	};
 }
 

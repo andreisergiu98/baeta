@@ -312,6 +312,51 @@ jobs:
           PNPM_CONFIG_TRUST_LOCKFILE: "true"
       - run: pnpm check:e2e:setup
       - run: pnpm check:e2e:run
+  website:
+    name: Website
+    runs-on: ubuntu-latest
+    if: ${{ !startsWith(github.head_ref, 'changeset-release/') }}
+    timeout-minutes: 15
+    steps:
+      - name: Git Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Setup Node 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+          check-latest: true
+          package-manager-cache: false
+      - name: Enable Corepack
+        run: corepack enable
+        shell: bash
+      - name: Get pnpm store path
+        run: echo "path=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+        shell: bash
+        id: step_4
+      - name: Setup pnpm store cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ steps.step_4.outputs.path }}
+          key: pnpm-store-v1-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-v1-${{ runner.os }}-
+        id: step_5
+      - run: pnpm install --frozen-lockfile
+        env:
+          PNPM_CONFIG_TRUST_LOCKFILE: "true"
+      - name: Prune pnpm store
+        if: ${{ steps.step_5.outputs.cache-hit != 'true' }}
+        run: pnpm store prune
+      - name: Generate API reference
+        run: pnpm docs:generate
+      - name: Check types
+        run: pnpm docs:types
+      - name: Build website
+        run: pnpm docs:build
+      - name: Upload website
+        if: ${{ github.ref == 'refs/heads/next' }}
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
+        with:
+          path: website/build
   all-checks:
     name: All checks
     needs:
@@ -320,6 +365,7 @@ jobs:
       - workspace
       - unit
       - e2e
+      - website
     runs-on: ubuntu-latest
     if: ${{ always() }}
     timeout-minutes: 5
@@ -337,6 +383,7 @@ jobs:
       - workspace
       - unit
       - e2e
+      - website
     runs-on: ubuntu-latest
     if: ${{ (github.event_name == 'push') && (((github.event.ref ==
       'refs/heads/main') || (github.event.ref == 'refs/heads/next')) &&
@@ -400,6 +447,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.step_9.outputs.token }}
           RELEASE_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        id: step_10
+    outputs:
+      isRelease: ${{ toJSON(steps.step_10.outputs.hasChangesets == 'false') }}
     concurrency:
       group: publish-packages
       cancel-in-progress: false
@@ -407,6 +457,29 @@ jobs:
       contents: write
       pull-requests: write
       id-token: write
+  deploy-website:
+    name: Deploy website
+    needs:
+      - publish
+    runs-on: ubuntu-latest
+    if: ${{ (github.event_name == 'push') && (((github.event.ref ==
+      'refs/heads/main') || (github.event.ref == 'refs/heads/next')) &&
+      (github.repository == 'andreisergiu98/baeta')) && ((github.ref ==
+      'refs/heads/next') && (fromJSON(needs.publish.outputs.isRelease) == true))
+      }}
+    timeout-minutes: 10
+    steps:
+      - name: Deploy website
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+    concurrency:
+      group: deploy-website
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: https://baeta.io
   publish-snapshot:
     name: Publish snapshot packages
     needs:
@@ -415,6 +488,7 @@ jobs:
       - workspace
       - unit
       - e2e
+      - website
     runs-on: ubuntu-latest
     if: ${{ (github.event_name == 'workflow_dispatch') && (github.repository ==
       'andreisergiu98/baeta') }}

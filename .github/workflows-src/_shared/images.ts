@@ -1,5 +1,5 @@
 export const images = {
-	redis: 'redis:7-alpine',
-	valkey: 'valkey/valkey:8-alpine',
-	serverlessRedisHttp: 'hiett/serverless-redis-http:latest',
+	redis: 'mirror.gcr.io/library/redis:7-alpine',
+	valkey: 'mirror.gcr.io/valkey/valkey:8-alpine',
+	serverlessRedisHttp: 'mirror.gcr.io/hiett/serverless-redis-http:latest',
 };

@@ -64,12 +64,12 @@
     },
     {
       "matchDatasources": ["docker"],
-      "matchPackageNames": ["redis"],
+      "matchPackageNames": ["redis", "mirror.gcr.io/library/redis"],
       "allowedVersions": "<8"
     },
     {
       "matchDatasources": ["docker"],
-      "matchPackageNames": ["valkey/valkey"],
+      "matchPackageNames": ["valkey/valkey", "mirror.gcr.io/valkey/valkey"],
       "allowedVersions": "<9"
     },
     {

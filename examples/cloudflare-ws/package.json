@@ -36,13 +36,13 @@
     "@baeta/subscriptions-cloudflare": "workspace:^",
     "@hono/graphql-server": "^0.7.1",
     "graphql": "catalog:legacy",
-    "hono": "^5.0.1"
+    "hono": "^5.0.3"
   },
   "devDependencies": {
     "@baeta/cli": "workspace:^",
     "@baeta/plugin-cloudflare": "workspace:^",
     "@baeta/tsconfig": "workspace:^",
-    "@cloudflare/workers-types": "^5.20261209.1",
+    "@cloudflare/workers-types": "^5.20261211.1",
     "@types/node": "catalog:dev",
     "miniflare": "^5.20261208.1",
     "typescript": "catalog:dev",

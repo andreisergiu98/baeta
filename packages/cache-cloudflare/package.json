@@ -73,7 +73,7 @@
     "@baeta/testing": "workspace:^",
     "@baeta/tests-cache-clients": "workspace:^",
     "@baeta/tsconfig": "workspace:^",
-    "@cloudflare/workers-types": "^5.20261209.1",
+    "@cloudflare/workers-types": "^5.20261211.1",
     "miniflare": "^5.20261208.1",
     "typescript": "catalog:dev"
   },

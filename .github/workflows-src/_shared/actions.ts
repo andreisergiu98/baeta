@@ -17,7 +17,7 @@ const actions = {
 	downloadArtifact: 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333', // v8.0.2
 	changesets: 'changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d', // v1.9.0
 	dockerLogin: 'docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550', // v4.8.0
-	uploadPagesArtifact: 'actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9', // v5.0.0
+	uploadPagesArtifact: 'actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf', // v5.0.1
 	deployPages: 'actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346', // v5.0.1
 	renovate: 'renovatebot/github-action@cd01a7e29b5091242878d716318b19d554f7ee30', // v48.0.3
 	socket: 'SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6', // v1.4.0

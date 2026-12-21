@@ -11,7 +11,7 @@ const actions = {
 	checkout: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1', // v7.0.1
 	setupNode: 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce', // v7.2.0
 	cache: 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9', // v6.1.0
-	createGithubAppToken: 'actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc', // v3.4.0
+	createGithubAppToken: 'actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e', // v3.5.0
 	githubScript: 'actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3', // v9.0.0
 	uploadArtifact: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9', // v7.0.2
 	downloadArtifact: 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333', // v8.0.2
@@ -19,7 +19,7 @@ const actions = {
 	dockerLogin: 'docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550', // v4.8.0
 	uploadPagesArtifact: 'actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf', // v5.0.1
 	deployPages: 'actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346', // v5.0.1
-	renovate: 'renovatebot/github-action@cd01a7e29b5091242878d716318b19d554f7ee30', // v48.0.3
+	renovate: 'renovatebot/github-action@6207c0d561960041bfbfef7521f6603c895b286a', // v48.0.4
 	socket: 'SocketDev/action@9ba0dc64cc8718a5e775c1cbcad779f4788bf6a6', // v1.4.0
 };
 

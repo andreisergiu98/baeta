@@ -425,7 +425,7 @@ jobs:
         id: step_8
       - name: Create Baeta Bot Token
         if: ${{ fromJSON(steps.step_8.outputs.isTip) == true }}
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
         with:
           client-id: ${{ secrets.BAETA_BOT_CLIENT_ID }}
           private-key: ${{ secrets.BAETA_BOT_PRIVATE_KEY }}

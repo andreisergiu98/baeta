@@ -65,7 +65,7 @@
     "pathe": "^2.0.3",
     "publint": "^0.3.25",
     "rolldown": "^1.5.1",
-    "tsdown": "^0.23.10",
+    "tsdown": "^0.23.11",
     "typescript": "catalog:dev",
     "zod": "^4.6.7"
   }

@@ -58,7 +58,7 @@
   "dependencies": {
     "@baeta/errors": "workspace:^",
     "@baeta/util-log": "workspace:^",
-    "@graphql-tools/utils": "^13.2.3"
+    "@graphql-tools/utils": "^13.2.4"
   },
   "devDependencies": {
     "@baeta/builder": "workspace:^",

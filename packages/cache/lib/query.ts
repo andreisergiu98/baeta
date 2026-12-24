@@ -15,14 +15,14 @@ export type QueryArgs = Record<
 
 export interface QueryTag {
 	name: string;
-	revision: number | undefined;
+	revision: string | number | undefined;
 }
 
 export interface QueryTagWithIndexes extends QueryTag {
 	indexes: QueryIndex[];
 }
 
-export interface QueryTagWithArgs extends QueryTag {
+export interface QueryTagWithArgs extends QueryTagWithIndexes {
 	args: QueryArgs;
 }
 
@@ -36,7 +36,6 @@ export type IndexedQueryArgs<Args extends QueryArgs, Indexes extends QueryArgsIn
 >;
 
 export interface QueryTagWithData<T> extends QueryTagWithArgs {
-	indexes: QueryIndex[];
 	data: null | T | Array<T | null>;
 }
 
@@ -73,8 +72,7 @@ export type QueryOptions<
 	resolve: (args: Args) => Result | Promise<Result>;
 	indexArgsBy?: Indexes;
 	ttlMs?: number;
-	revision?: number;
-	replaceExistingItems?: boolean;
+	revision?: string | number;
 	onUpdate?: (
 		pairs: Array<{ next: Item; previous: Item | null }>,
 		helpers: QueryHelpers<Args, Indexes>,

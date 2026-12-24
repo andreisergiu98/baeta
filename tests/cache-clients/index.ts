@@ -1,10 +1,5 @@
-import type {
-	CacheClient,
-	CacheClientArgs,
-	ItemCacheKey,
-	QueryCacheIndexKey,
-	QueryCacheKey,
-} from '@baeta/cache';
+import { createCache, defineQuery } from '@baeta/cache';
+import type { CacheClient, CacheCodecs, CacheKey } from '@baeta/cache/sdk';
 import { randomUUID, sleep, type TestFn } from '@baeta/testing';
 
 const TTL_MS = 10_000;
@@ -12,38 +7,24 @@ const SHORT_TTL_MS = 500;
 const SHORT_TTL_DELAY_MS = SHORT_TTL_MS + 100;
 
 type TestItem = { id: string; name: string };
+type Post = { id: string; authorId: string };
 
-function itemKey(id: string): ItemCacheKey {
-	return `t:{s:item:rev_1}:id:${id}`;
+type TestValues = { item: TestItem; token: string };
+
+function itemKey(id: string): CacheKey<'item'> {
+	return { kind: 'item', key: `t:{s:item}:f1:rev_1:id:${id}` };
 }
 
-function queryKey(name: string, id: string): QueryCacheKey {
-	return `t:{s:query:${name}:rev_1}:id:${id}`;
-}
-
-function indexKey(name: string, idx: string): QueryCacheIndexKey {
-	return `t:{s:query:${name}:rev_1}:idx:${idx}`;
-}
-
-const itemArgs: CacheClientArgs<TestItem> = {
-	ttlMs: TTL_MS,
-	serialize: (value) => JSON.stringify(value),
-	parse: (value) => JSON.parse(value) as TestItem,
+const codecs: CacheCodecs<TestValues> = {
+	item: {
+		encode: (value) => JSON.stringify(value),
+		decode: (value) => JSON.parse(value) as TestItem,
+	},
+	token: {
+		encode: (value) => value,
+		decode: (value) => value,
+	},
 };
-
-const queryArgs: CacheClientArgs<string[]> = {
-	ttlMs: TTL_MS,
-	serialize: (value) => JSON.stringify(value),
-	parse: (value) => JSON.parse(value),
-};
-
-function makeItemArgs(ttlMs: number): CacheClientArgs<TestItem> {
-	return { ...itemArgs, ttlMs };
-}
-
-function makeQueryArgs(ttlMs: number): CacheClientArgs<string[]> {
-	return { ...queryArgs, ttlMs };
-}
 
 function mockItem(data?: Partial<TestItem>): TestItem {
 	return {
@@ -54,14 +35,14 @@ function mockItem(data?: Partial<TestItem>): TestItem {
 
 function mockItems(count = 10): {
 	values: TestItem[];
-	keys: ItemCacheKey[];
-	valueTuples: [ItemCacheKey, TestItem][];
+	keys: Array<CacheKey<'item'>>;
+	entries: Array<CacheKey<'item'> & { value: TestItem }>;
 } {
 	const values = Array.from({ length: count }, () => mockItem());
 	return {
 		values,
 		keys: values.map((item) => itemKey(item.id)),
-		valueTuples: values.map((item) => [itemKey(item.id), item] as const),
+		entries: values.map((item) => ({ ...itemKey(item.id), value: item })),
 	};
 }
 
@@ -70,150 +51,133 @@ export function runTestsForClient(
 	test: TestFn,
 	name: string,
 ) {
-	test(`${name} getPartialItems returns empty array for empty keys`, async (t) => {
+	test(`${name} get returns empty array for empty keys`, async (t) => {
 		const client = await createClient();
-		const results = await client.getPartialItems([], itemArgs);
+		const results = await client.get([], codecs);
 		t.deepEqual(results, []);
 	});
 
-	test(`${name} saveItems with empty array is a no-op`, async (t) => {
+	test(`${name} save with empty array is a no-op`, async (t) => {
 		const client = await createClient();
-		await client.saveItems([], itemArgs);
+		await client.save([], codecs, { ttlMs: TTL_MS });
 		t.pass();
 	});
 
-	test(`${name} saveItemsWithDiff returns empty array for empty items`, async (t) => {
+	test(`${name} saveWithPrevious returns empty array for empty items`, async (t) => {
 		const client = await createClient();
-		const results = await client.saveItemsWithDiff([], itemArgs);
+		const results = await client.saveWithPrevious([], codecs, { ttlMs: TTL_MS });
 		t.deepEqual(results, []);
 	});
 
-	test(`${name} deleteItems with empty array is a no-op`, async (t) => {
+	test(`${name} del with empty array is a no-op`, async (t) => {
 		const client = await createClient();
-		await client.deleteItems([], itemArgs);
+		await client.del([]);
 		t.pass();
 	});
 
-	test(`${name} deleteItemsWithDiff returns empty array for empty keys`, async (t) => {
+	test(`${name} extend with empty array is a no-op`, async (t) => {
 		const client = await createClient();
-		const results = await client.deleteItemsWithDiff([], itemArgs);
-		t.deepEqual(results, []);
-	});
-
-	test(`${name} deleteQueries with empty indexes is a no-op`, async (t) => {
-		const client = await createClient();
-		await client.deleteQueries([], queryArgs);
+		await client.extend([], { ttlMs: TTL_MS });
 		t.pass();
 	});
 
-	test(`${name} saveItems and getPartialItems round-trip`, async (t) => {
+	test(`${name} save and get round-trip`, async (t) => {
 		const client = await createClient();
-		const { values, keys, valueTuples } = mockItems();
-		await client.saveItems(valueTuples, itemArgs);
-		const results = await client.getPartialItems(keys, itemArgs);
+		const { values, keys, entries } = mockItems();
+		await client.save(entries, codecs, { ttlMs: TTL_MS });
+		const results = await client.get(keys, codecs);
 		t.deepEqual(results, values);
 	});
 
-	test(`${name} getPartialItems returns nulls for missing keys`, async (t) => {
+	test(`${name} get decodes each key by its kind`, async (t) => {
 		const client = await createClient();
-		const { values, keys, valueTuples } = mockItems();
-		await client.saveItems(valueTuples, itemArgs);
-		const results = await client.getPartialItems(
+		const item = mockItem();
+		const key = itemKey(item.id);
+		const tokenKey: CacheKey<'token'> = { kind: 'token', key: `t:{s:query:q}:tok:${item.id}` };
+		await client.save(
+			[
+				{ ...key, value: item },
+				{ ...tokenKey, value: 'token' },
+			],
+			codecs,
+			{ ttlMs: TTL_MS },
+		);
+		const [token, cached] = await client.get([tokenKey, key], codecs);
+		t.is(token, 'token');
+		t.deepEqual(cached, item);
+	});
+
+	test(`${name} get returns nulls for missing keys`, async (t) => {
+		const client = await createClient();
+		const { values, keys, entries } = mockItems();
+		await client.save(entries, codecs, { ttlMs: TTL_MS });
+		const results = await client.get(
 			[...keys, itemKey(randomUUID()), itemKey(randomUUID())],
-			itemArgs,
+			codecs,
 		);
 		t.deepEqual(results, [...values, null, null]);
 	});
 
-	test(`${name} deleteItems removes items`, async (t) => {
+	test(`${name} del removes items`, async (t) => {
 		const client = await createClient();
-		const { values, keys, valueTuples } = mockItems(4);
-		await client.saveItems(valueTuples, itemArgs);
-		await client.deleteItems(keys.slice(0, 2), itemArgs);
-		const results = await client.getPartialItems(keys, itemArgs);
+		const { values, keys, entries } = mockItems(4);
+		await client.save(entries, codecs, { ttlMs: TTL_MS });
+		await client.del(keys.slice(0, 2));
+		const results = await client.get(keys, codecs);
 		t.deepEqual(results, [null, null, ...values.slice(2)]);
 	});
 
-	test(`${name} saveQuery + getQuery round-trip`, async (t) => {
+	test(`${name} softDel with empty array is a no-op`, async (t) => {
 		const client = await createClient();
-		const { values } = mockItems();
-		const key = queryKey('TestQuery', randomUUID());
-		const idx = indexKey('TestQuery', randomUUID());
-		const queryData = values.map((v) => v.id);
-		await client.saveQuery(key, [idx], queryData, queryArgs);
-		const result = await client.getQuery(key, queryArgs);
-		t.deepEqual(result, queryData);
+		await client.softDel([], { ttlMs: TTL_MS });
+		t.deepEqual(await client.softDelWithPrevious([], codecs, { ttlMs: TTL_MS }), []);
 	});
 
-	test(`${name} getQuery returns null for missing query`, async (t) => {
+	test(`${name} softDel hides items`, async (t) => {
 		const client = await createClient();
-		const key = queryKey('TestQuery', randomUUID());
-		const result = await client.getQuery(key, queryArgs);
-		t.is(result, null);
+		const { values, keys, entries } = mockItems(4);
+		await client.save(entries, codecs, { ttlMs: TTL_MS });
+		await client.softDel(keys.slice(0, 2), { ttlMs: TTL_MS });
+		const results = await client.get(keys, codecs);
+		t.deepEqual(results, [null, null, ...values.slice(2)]);
 	});
 
-	test(`${name} queries with different ids are independent`, async (t) => {
+	test(`${name} softDel blocks saves that don't overwrite`, async (t) => {
 		const client = await createClient();
-		const key1 = queryKey('TestQuery', randomUUID());
-		const key2 = queryKey('TestQuery', randomUUID());
-		await client.saveQuery(key1, [], ['value1'], queryArgs);
-		await client.saveQuery(key2, [], ['value2'], queryArgs);
-		t.deepEqual(await client.getQuery(key1, queryArgs), ['value1']);
-		t.deepEqual(await client.getQuery(key2, queryArgs), ['value2']);
+		const { values, keys, entries } = mockItems(2);
+		await client.softDel(keys.slice(0, 1), { ttlMs: TTL_MS });
+		await client.save(entries, codecs, { ttlMs: TTL_MS, disableOverwrite: true });
+		t.deepEqual(await client.get(keys, codecs), [null, values[1]]);
+		await client.save(entries, codecs, { ttlMs: TTL_MS });
+		t.deepEqual(await client.get(keys, codecs), values);
 	});
 
-	test(`${name} deleteQueries removes queries by index`, async (t) => {
+	test(`${name} softDelWithPrevious returns previous values`, async (t) => {
 		const client = await createClient();
-
-		const queryName = `TestQuery_${randomUUID()}`;
-		const idx = indexKey(queryName, 'shared');
-		const keys = Array.from({ length: 10 }, () => queryKey(queryName, randomUUID()));
-
-		await Promise.all(keys.map((key) => client.saveQuery(key, [idx], ['data'], queryArgs)));
-		await client.deleteQueries([idx], queryArgs);
-
-		t.deepEqual(
-			await Promise.all(keys.map((key) => client.getQuery(key, queryArgs))),
-			keys.map(() => null),
-		);
+		const { values, keys, entries } = mockItems(3);
+		await client.save(entries.slice(0, 2), codecs, { ttlMs: TTL_MS });
+		const previous = await client.softDelWithPrevious(keys, codecs, { ttlMs: TTL_MS });
+		t.deepEqual(previous, [values[0], values[1], null]);
+		t.deepEqual(await client.get(keys, codecs), [null, null, null]);
 	});
 
-	test(`${name} deleteQueries by specific index leaves unrelated queries`, async (t) => {
+	test(`${name} soft deleted entries have no previous value`, async (t) => {
 		const client = await createClient();
-		const queryName = `TestQuery_${randomUUID()}`;
-		const idxAll = indexKey(queryName, '');
-		const idxA = indexKey(queryName, 'a');
-		const idxB = indexKey(queryName, 'b');
-		const queries = Array.from({ length: 10 }, (_, i) => ({
-			query: queryKey(queryName, randomUUID()),
-			index: i % 2 === 0 ? idxA : idxB,
-		}));
+		const { keys, entries } = mockItems(2);
+		await client.softDel(keys, { ttlMs: TTL_MS });
+		t.deepEqual(await client.softDelWithPrevious(keys, codecs, { ttlMs: TTL_MS }), [null, null]);
+		t.deepEqual(await client.saveWithPrevious(entries, codecs, { ttlMs: TTL_MS }), [null, null]);
+	});
 
-		await Promise.all(
-			queries.map(({ query, index }) =>
-				client.saveQuery(query, [index, idxAll], ['data'], queryArgs),
-			),
-		);
-
-		let results = await Promise.all(queries.map(({ query }) => client.getQuery(query, queryArgs)));
-		t.deepEqual(
-			results,
-			queries.map(() => ['data']),
-		);
-
-		await client.deleteQueries([idxA], queryArgs);
-		results = await Promise.all(queries.map(({ query }) => client.getQuery(query, queryArgs)));
-		t.deepEqual(
-			results,
-			queries.map(({ index }) => (index === idxA ? null : ['data'])),
-		);
-
-		await client.deleteQueries([idxAll], queryArgs);
-		results = await Promise.all(queries.map(({ query }) => client.getQuery(query, queryArgs)));
-		t.deepEqual(
-			results,
-			queries.map(() => null),
-		);
+	test.serial(`${name} soft deleted entries can be saved again after TTL`, async (t) => {
+		const client = await createClient();
+		const item = mockItem();
+		const key = itemKey(item.id);
+		const delay = sleep(SHORT_TTL_DELAY_MS);
+		await client.softDel([key], { ttlMs: SHORT_TTL_MS });
+		await delay;
+		await client.save([{ ...key, value: item }], codecs, { ttlMs: TTL_MS, disableOverwrite: true });
+		t.deepEqual(await client.get([key], codecs), [item]);
 	});
 
 	test.serial(`${name} items expire after TTL`, async (t) => {
@@ -221,149 +185,110 @@ export function runTestsForClient(
 		const item = mockItem();
 		const key = itemKey(item.id);
 
-		const shortLivedArgs = makeItemArgs(SHORT_TTL_MS);
 		const delay = sleep(SHORT_TTL_DELAY_MS);
 
-		await client.saveItems([[key, item]], shortLivedArgs);
-		const items = await client.getPartialItems([key], shortLivedArgs);
+		await client.save([{ ...key, value: item }], codecs, { ttlMs: SHORT_TTL_MS });
+		const items = await client.get([key], codecs);
 		t.deepEqual(items, [item]);
 
 		await delay;
 
-		const expired = await client.getPartialItems([key], shortLivedArgs);
+		const expired = await client.get([key], codecs);
 		t.deepEqual(expired, [null]);
 	});
 
 	test.serial(`${name} re-saving items extends TTL`, async (t) => {
 		const client = await createClient();
-		const args = makeItemArgs(SHORT_TTL_MS);
+		const ttlMs = SHORT_TTL_MS;
 		const item = mockItem();
 		const key = itemKey(item.id);
 
 		const delay = sleep(SHORT_TTL_DELAY_MS);
-		await client.saveItems([[key, item]], args);
+		await client.save([{ ...key, value: item }], codecs, { ttlMs });
 
 		await sleep(SHORT_TTL_MS / 2);
-		await client.saveItems([[key, item]], args);
+		await client.save([{ ...key, value: item }], codecs, { ttlMs });
 		await delay;
 
-		const results = await client.getPartialItems([key], args);
+		const results = await client.get([key], codecs);
 		t.deepEqual(results, [item]);
 	});
 
-	test.serial(`${name} queries expire after TTL`, async (t) => {
+	test.serial(`${name} extend extends TTL without creating missing items`, async (t) => {
 		const client = await createClient();
-		const queryName = `TestQuery_${randomUUID()}`;
-		const query = queryKey(queryName, randomUUID());
-		const shortLivedQueryArgs = makeQueryArgs(SHORT_TTL_MS);
+		const { values, keys, entries } = mockItems(150);
+		const missingKey = itemKey(randomUUID());
 
 		const delay = sleep(SHORT_TTL_DELAY_MS);
-		await client.saveQuery(query, [indexKey(queryName, '')], ['data'], shortLivedQueryArgs);
-		let result = await client.getQuery(query, shortLivedQueryArgs);
-		t.deepEqual(result, ['data']);
-
+		await client.save(entries, codecs, { ttlMs: SHORT_TTL_MS });
+		await client.extend([...keys, missingKey], { ttlMs: TTL_MS });
 		await delay;
 
-		result = await client.getQuery(query, shortLivedQueryArgs);
-		t.is(result, null);
+		const results = await client.get([...keys, missingKey], codecs);
+		t.deepEqual(results, [...values, null]);
 	});
 
-	test.serial(`${name} saveItemsWithDiff items expire after TTL`, async (t) => {
+	test.serial(`${name} saveWithPrevious items expire after TTL`, async (t) => {
 		const client = await createClient();
-		const shortLivedArgs = makeItemArgs(SHORT_TTL_MS);
-		const { values, keys, valueTuples } = mockItems();
+		const { values, keys, entries } = mockItems();
 
 		const delay = sleep(SHORT_TTL_DELAY_MS);
-		await client.saveItemsWithDiff(valueTuples, shortLivedArgs);
-		let results = await client.getPartialItems(keys, shortLivedArgs);
+		await client.saveWithPrevious(entries, codecs, { ttlMs: SHORT_TTL_MS });
+		let results = await client.get(keys, codecs);
 		t.deepEqual(results, values);
 
 		await delay;
-		results = await client.getPartialItems(keys, shortLivedArgs);
+		results = await client.get(keys, codecs);
 		t.deepEqual(
 			results,
 			values.map(() => null),
 		);
 	});
 
-	test.serial(`${name} saveItemsWithDiff extends TTL on re-save`, async (t) => {
+	test.serial(`${name} saveWithPrevious extends TTL on re-save`, async (t) => {
 		const client = await createClient();
-		const shortLivedArgs = makeItemArgs(SHORT_TTL_MS);
-		const { values, keys, valueTuples } = mockItems();
+		const { values, keys, entries } = mockItems();
 
 		const delay = sleep(SHORT_TTL_DELAY_MS);
-		await client.saveItemsWithDiff(valueTuples, shortLivedArgs);
+		await client.saveWithPrevious(entries, codecs, { ttlMs: SHORT_TTL_MS });
 
 		await sleep(SHORT_TTL_MS / 2);
-		await client.saveItemsWithDiff(valueTuples, shortLivedArgs);
+		await client.saveWithPrevious(entries, codecs, { ttlMs: SHORT_TTL_MS });
 
 		await delay;
-		const results = await client.getPartialItems(keys, shortLivedArgs);
+		const results = await client.get(keys, codecs);
 		t.deepEqual(results, values);
 	});
 
-	test(`${name} saveItemsWithDiff returns nulls for new items`, async (t) => {
+	test(`${name} saveWithPrevious returns nulls for new items`, async (t) => {
 		const client = await createClient();
-		const { values, keys, valueTuples } = mockItems();
-		const result = await client.saveItemsWithDiff(valueTuples, itemArgs);
+		const { values, keys, entries } = mockItems();
+		const result = await client.saveWithPrevious(entries, codecs, { ttlMs: TTL_MS });
 		t.deepEqual(
 			result,
 			values.map(() => null),
 		);
-		const saved = await client.getPartialItems(keys, itemArgs);
+		const saved = await client.get(keys, codecs);
 		t.deepEqual(saved, values);
 	});
 
-	test(`${name} saveItemsWithDiff returns previous values when overwriting`, async (t) => {
+	test(`${name} saveWithPrevious returns previous values when overwriting`, async (t) => {
 		const client = await createClient();
-		const { values, valueTuples } = mockItems();
-		await client.saveItems(valueTuples, itemArgs);
-		const result = await client.saveItemsWithDiff(valueTuples, itemArgs);
+		const { values, entries } = mockItems();
+		await client.save(entries, codecs, { ttlMs: TTL_MS });
+		const result = await client.saveWithPrevious(entries, codecs, { ttlMs: TTL_MS });
 		t.deepEqual(result, values);
 	});
 
-	test(`${name} saveItemsWithDiff mix of new and existing`, async (t) => {
+	test(`${name} saveWithPrevious mix of new and existing`, async (t) => {
 		const client = await createClient();
-		const { values, valueTuples } = mockItems();
-		await client.saveItems(valueTuples.slice(0, 2), itemArgs);
-		const result = await client.saveItemsWithDiff(valueTuples, itemArgs);
+		const { values, entries } = mockItems();
+		await client.save(entries.slice(0, 2), codecs, { ttlMs: TTL_MS });
+		const result = await client.saveWithPrevious(entries, codecs, { ttlMs: TTL_MS });
 		t.deepEqual(result, [...values.slice(0, 2), ...values.slice(2).map(() => null)]);
 	});
 
-	test(`${name} deleteItemsWithDiff returns previous values for existing items`, async (t) => {
-		const client = await createClient();
-		const { values, keys, valueTuples } = mockItems();
-
-		await client.saveItems(valueTuples, itemArgs);
-		let result = await client.deleteItemsWithDiff(keys, itemArgs);
-		t.deepEqual(result, values);
-
-		result = await client.getPartialItems(keys, itemArgs);
-		t.deepEqual(
-			result,
-			values.map(() => null),
-		);
-	});
-
-	test(`${name} deleteItemsWithDiff returns nulls for missing items`, async (t) => {
-		const client = await createClient();
-		const { keys } = mockItems();
-		const result = await client.deleteItemsWithDiff(keys, itemArgs);
-		t.deepEqual(
-			result,
-			keys.map(() => null),
-		);
-	});
-
-	test(`${name} deleteItemsWithDiff mix of existing and missing`, async (t) => {
-		const client = await createClient();
-		const { keys, values, valueTuples } = mockItems();
-		await client.saveItems(valueTuples.slice(0, 2), itemArgs);
-		const result = await client.deleteItemsWithDiff(keys, itemArgs);
-		t.deepEqual(result, [...values.slice(0, 2), ...values.slice(2).map(() => null)]);
-	});
-
-	test(`${name} concurrent saveItemsWithDiff on the same key`, async (t) => {
+	test(`${name} concurrent saveWithPrevious on the same key`, async (t) => {
 		const client = await createClient();
 
 		const item = {
@@ -372,132 +297,73 @@ export function runTestsForClient(
 		};
 		const key = itemKey(item.id);
 
-		await client.saveItems([[key, item]], itemArgs);
-		const [diff1, diff2] = await Promise.all([
-			client.saveItemsWithDiff([[key, { ...item, name: 'v1' }]], itemArgs),
-			client.saveItemsWithDiff([[key, { ...item, name: 'v2' }]], itemArgs),
+		await client.save([{ ...key, value: item }], codecs, { ttlMs: TTL_MS });
+		const [result1, result2] = await Promise.all([
+			client.saveWithPrevious([{ ...key, value: { ...item, name: 'v1' } }], codecs, {
+				ttlMs: TTL_MS,
+			}),
+			client.saveWithPrevious([{ ...key, value: { ...item, name: 'v2' } }], codecs, {
+				ttlMs: TTL_MS,
+			}),
 		]);
 
-		const itemDiff1 = diff1.at(0);
-		const itemDiff2 = diff2.at(0);
+		const previous1 = result1.at(0);
+		const previous2 = result2.at(0);
 
-		if (itemDiff1 == null || itemDiff2 == null) {
-			t.fail('Both diffs should return a value');
+		if (previous1 == null || previous2 == null) {
+			t.fail('Both saves should return a value');
 			return;
 		}
 
-		const names = [itemDiff1.name, itemDiff2.name].sort((a, b) => a.localeCompare(b, 'en', {}));
-		t.deepEqual(names, ['v0', 'v1']);
-
-		const [final] = await client.getPartialItems([key], itemArgs);
+		const [final] = await client.get([key], codecs);
 		if (final == null) {
 			t.fail('Final value should not be null');
 			return;
 		}
-		t.true(
-			final.name === 'v1' || final.name === 'v2',
-			`Final value should be v1 or v2, got ${final.name}`,
-		);
+		const names = [previous1.name, previous2.name, final.name].toSorted();
+		t.deepEqual(names, ['v0', 'v1', 'v2']);
 	});
 
-	test(`${name} concurrent deleteItemsWithDiff on the same key`, async (t) => {
+	test(`${name} save with disableOverwrite does not overwrite existing items`, async (t) => {
 		const client = await createClient();
-		const item = mockItem();
-		const key = itemKey(item.id);
-		await client.saveItems([[key, item]], itemArgs);
+		const { values, keys, entries } = mockItems(5);
+		await client.save(entries, codecs, { ttlMs: TTL_MS });
 
-		const [diff1, diff2] = await Promise.all([
-			client.deleteItemsWithDiff([key], itemArgs),
-			client.deleteItemsWithDiff([key], itemArgs),
-		]);
+		const updatedEntries = values.map((item) => ({
+			...itemKey(item.id),
+			value: { ...item, name: 'Updated' },
+		}));
+		await client.save(updatedEntries, codecs, { ttlMs: TTL_MS, disableOverwrite: true });
 
-		const itemDiff1 = diff1.at(0);
-		const itemDiff2 = diff2.at(0);
-
-		const returned = [itemDiff1, itemDiff2].filter((item) => item != null);
-		t.is(returned.length, 1, 'exactly one delete should return the value');
-		t.deepEqual(returned[0], { id: item.id, name: item.name });
-
-		const final = await client.getPartialItems([key], itemArgs);
-		t.deepEqual(final, [null]);
-	});
-
-	test(`${name} concurrent saveItemsWithDiff + deleteItemsWithDiff on the same key`, async (t) => {
-		const client = await createClient();
-		const item = {
-			...mockItem(),
-			name: 'v0',
-		};
-		const itemUpdate = { ...item, name: 'v1' };
-		const key = itemKey(item.id);
-		await client.saveItems([[key, item]], itemArgs);
-
-		const [saveDiff, deleteDiff] = await Promise.all([
-			client.saveItemsWithDiff([[key, itemUpdate]], itemArgs),
-			client.deleteItemsWithDiff([key], itemArgs),
-		]);
-
-		const saveDiffItem = saveDiff.at(0);
-		const deleteDiffItem = deleteDiff.at(0);
-
-		if (saveDiffItem == null && deleteDiffItem == null) {
-			t.fail('One operation should return the previous value');
-			return;
-		}
-
-		if (saveDiffItem == null || deleteDiffItem == null) {
-			// Delete happened first
-			t.is(saveDiffItem, null);
-			t.deepEqual(deleteDiffItem, item);
-			const final = await client.getPartialItems([key], itemArgs);
-			t.deepEqual(final, [itemUpdate]);
-		} else {
-			// Save happened first
-			t.deepEqual(saveDiffItem, item);
-			t.deepEqual(deleteDiffItem, itemUpdate);
-			const final = await client.getPartialItems([key], itemArgs);
-			t.deepEqual(final, [null]);
-		}
-	});
-
-	test(`${name} saveItems with disableOverwrite does not overwrite existing items`, async (t) => {
-		const client = await createClient();
-		const { values, keys, valueTuples } = mockItems(5);
-		await client.saveItems(valueTuples, itemArgs);
-
-		const updatedTuples = valueTuples.map(
-			([key, item]) => [key, { ...item, name: 'Updated' }] as [ItemCacheKey, TestItem],
-		);
-		await client.saveItems(updatedTuples, itemArgs, { disableOverwrite: true });
-
-		const results = await client.getPartialItems(keys, itemArgs);
+		const results = await client.get(keys, codecs);
 		t.deepEqual(results, values);
 	});
 
-	test(`${name} saveItems with disableOverwrite saves new items`, async (t) => {
+	test(`${name} save with disableOverwrite saves new items`, async (t) => {
 		const client = await createClient();
-		const { values, keys, valueTuples } = mockItems(5);
-		await client.saveItems(valueTuples, itemArgs, { disableOverwrite: true });
+		const { values, keys, entries } = mockItems(5);
+		await client.save(entries, codecs, { ttlMs: TTL_MS, disableOverwrite: true });
 
-		const results = await client.getPartialItems(keys, itemArgs);
+		const results = await client.get(keys, codecs);
 		t.deepEqual(results, values);
 	});
 
-	test(`${name} saveItems with disableOverwrite handles mix of new and existing`, async (t) => {
+	test(`${name} save with disableOverwrite handles mix of new and existing`, async (t) => {
 		const client = await createClient();
-		const { values, valueTuples } = mockItems(6);
+		const { values, entries } = mockItems(6);
 
 		// Save first 3 items normally
-		await client.saveItems(valueTuples.slice(0, 3), itemArgs);
+		await client.save(entries.slice(0, 3), codecs, { ttlMs: TTL_MS });
 
 		// Try to save all 6 with disableOverwrite — first 3 should be preserved, last 3 saved
-		const updatedTuples = valueTuples.map(
-			([key, item]) => [key, { ...item, name: 'Updated' }] as [ItemCacheKey, TestItem],
-		);
-		await client.saveItems(updatedTuples, itemArgs, { disableOverwrite: true });
+		const updatedEntries = values.map((item) => ({
+			...itemKey(item.id),
+			value: { ...item, name: 'Updated' },
+		}));
+		await client.save(updatedEntries, codecs, { ttlMs: TTL_MS, disableOverwrite: true });
 
-		const allKeys = valueTuples.map(([key]) => key);
-		const results = await client.getPartialItems(allKeys, itemArgs);
+		const allKeys = values.map((item) => itemKey(item.id));
+		const results = await client.get(allKeys, codecs);
 
 		// First 3 should be original values, last 3 should be the "Updated" values
 		t.deepEqual(results, [
@@ -510,20 +376,20 @@ export function runTestsForClient(
 		t.timeout(60_000);
 
 		const client = await createClient();
-		const args = makeItemArgs(60_000);
+		const ttlMs = 60_000;
 
-		const { values, valueTuples, keys } = mockItems(200_000);
-		await client.saveItems(valueTuples, args);
+		const { values, entries, keys } = mockItems(200_000);
+		await client.save(entries, codecs, { ttlMs });
 
-		const result = await client.getPartialItems(keys, args);
+		const result = await client.get(keys, codecs);
 
 		t.is(result.length, values.length);
 		for (let i = 0; i < values.length; i++) {
 			t.is(result[i]?.id, values[i].id);
 		}
 
-		await client.deleteItems(keys, args);
-		const afterDelete = await client.getPartialItems(keys, args);
+		await client.del(keys);
+		const afterDelete = await client.get(keys, codecs);
 		t.is(afterDelete.length, keys.length);
 		t.is(
 			afterDelete.every((item) => item === null),
@@ -531,22 +397,108 @@ export function runTestsForClient(
 		);
 	});
 
-	test.serial(`${name} query operations don't fail for large volumes`, async (t) => {
+	test.serial(`${name} saveWithPrevious doesn't fail for large volumes`, async (t) => {
+		t.timeout(60_000);
 		const client = await createClient();
+		const ttlMs = 60_000;
+		const { values, entries } = mockItems(20_000);
+		await client.save(entries, codecs, { ttlMs });
+		const previous = await client.saveWithPrevious(entries, codecs, { ttlMs });
+		t.deepEqual(
+			previous.map((item) => item?.id),
+			values.map((item) => item.id),
+		);
+	});
 
-		const queryName = `TestQuery_${randomUUID()}`;
-		const query = queryKey(queryName, randomUUID());
-		const idx = indexKey(queryName, 'idx1');
-		const items = Array.from({ length: 100_000 }, (_, i) => `item-${i}`);
+	async function createPostCache(resolve: (args: { authorId: string | null }) => Promise<Post[]>) {
+		return createCache<Post>(await createClient(), {
+			name: `Post_${randomUUID()}`,
+			parse: (value) => JSON.parse(value) as Post,
+			serialize: (value) => JSON.stringify(value),
+		})
+			.withQueries({
+				findPosts: defineQuery({
+					resolve,
+					indexArgsBy: { authorId: true },
+					onInsert(items, helpers) {
+						return helpers.invalidateByArgs(items.map(({ authorId }) => ({ authorId })));
+					},
+					onDelete(_pairs, helpers) {
+						return helpers.invalidateAll();
+					},
+				}),
+			})
+			.build();
+	}
 
-		await client.saveQuery(query, [idx], items, queryArgs);
+	function createPosts() {
+		let posts: Post[] = [
+			{ id: '1', authorId: 'a' },
+			{ id: '2', authorId: 'b' },
+		];
+		let calls = 0;
+		return {
+			calls: () => calls,
+			add: (post: Post) => posts.push(post),
+			remove: (id: string) => {
+				posts = posts.filter((post) => post.id !== id);
+			},
+			find: async ({ authorId }: { authorId: string | null }) => {
+				calls++;
+				return posts.filter((post) => authorId === null || post.authorId === authorId);
+			},
+		};
+	}
 
-		let result = await client.getQuery(query, queryArgs);
-		t.deepEqual(result, items);
+	test(`${name} invalidates only the queries affected by an insert`, async (t) => {
+		const posts = createPosts();
+		const cache = await createPostCache(posts.find);
+		const { findPosts } = cache.queries;
 
-		await client.deleteQueries([idx], queryArgs);
+		for (let i = 0; i < 2; i++) {
+			t.is((await findPosts({ authorId: 'a' })).length, 1);
+			t.is((await findPosts({ authorId: 'b' })).length, 1);
+			t.is((await findPosts({ authorId: null })).length, 2);
+		}
+		t.is(posts.calls(), 3);
 
-		result = await client.getQuery(query, queryArgs);
-		t.deepEqual(result, null);
+		const post = { id: '3', authorId: 'a' };
+		posts.add(post);
+		await cache.insert(post, { waitForHooks: true });
+
+		t.is((await findPosts({ authorId: 'a' })).length, 2);
+		t.is((await findPosts({ authorId: 'b' })).length, 1);
+		t.is((await findPosts({ authorId: null })).length, 3);
+		t.is(posts.calls(), 5);
+
+		await cache.deleteQueries();
+		await findPosts({ authorId: 'b' });
+		t.is(posts.calls(), 6);
+	});
+
+	test(`${name} a query resolved before a delete doesn't restore stale data`, async (t) => {
+		const posts = createPosts();
+		const resolved = Promise.withResolvers<void>();
+		const deleted = Promise.withResolvers<void>();
+		let isFirst = true;
+		const cache = await createPostCache(async (args) => {
+			const result = await posts.find(args);
+			if (isFirst) {
+				isFirst = false;
+				resolved.resolve();
+				await deleted.promise;
+			}
+			return result;
+		});
+
+		const slow = cache.queries.findPosts({ authorId: null });
+		await resolved.promise;
+		posts.remove('1');
+		await cache.delete('1', { waitForHooks: true });
+		deleted.resolve();
+		t.is((await slow).length, 2);
+
+		t.is(await cache.get('1'), null);
+		t.deepEqual(await cache.queries.findPosts({ authorId: null }), [{ id: '2', authorId: 'b' }]);
 	});
 }

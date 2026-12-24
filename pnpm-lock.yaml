@@ -1889,6 +1889,9 @@ importers:
       ohash:
         specifier: ^2.0.12
         version: 2.0.12
+      safe-stable-stringify:
+        specifier: ^3.0.1
+        version: 3.0.1
     devDependencies:
       '@baeta/builder':
         specifier: workspace:^

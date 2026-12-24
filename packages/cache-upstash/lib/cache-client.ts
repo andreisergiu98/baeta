@@ -1,17 +1,22 @@
+import { batchPipeline } from '@baeta/cache-redis-common';
 import {
-	type CacheClientSaveOptions,
-	type ItemCacheKey,
-	type QueryCacheIndexKey,
-	type QueryCacheKey,
 	CacheClient,
-	type CacheClientArgs,
 	type CacheClientOptions,
-} from '@baeta/cache';
-import { batchPipeline, createRedisScripts, type RedisScripts } from '@baeta/cache-redis-common';
-import { doBatched } from '@baeta/cache/sdk';
+	type CacheClientSaveOptions,
+	type CacheClientWriteOptions,
+	type CacheCodecs,
+	type CacheDecoders,
+	type CacheEntry,
+	type CacheKey,
+	type CacheResults,
+	decodeValues,
+	doBatched,
+	type EncodedEntry,
+	encodeEntries,
+	encodeSoftDeletedEntries,
+} from '@baeta/cache/sdk';
 import { Redis, type RedisConfigNodejs } from '@upstash/redis';
 
-const INDEX_BUFFER_MS = 1_000;
 const MAX_PIPELINE_SIZE_LIMIT = 10 * 1024 * 1024; // 10MB
 const MAX_PIPELINE_COMMAND_LIMIT = 50_000;
 const MAX_COMMAND_KEYS_LIMIT = 50_000;
@@ -39,7 +44,6 @@ export class UpstashCacheClient extends CacheClient {
 	protected maxPipelineSizeLimit: number;
 	protected maxPipelineCommandLimit: number;
 	protected maxCommandKeysLimit: number;
-	protected scripts: RedisScripts;
 
 	constructor(
 		redisOptions: Omit<RedisConfigNodejs, 'automaticDeserialization'>,
@@ -58,154 +62,117 @@ export class UpstashCacheClient extends CacheClient {
 		this.maxPipelineSizeLimit = options?.maxPipelineSizeLimit ?? MAX_PIPELINE_SIZE_LIMIT;
 		this.maxPipelineCommandLimit = options?.maxPipelineCommandLimit ?? MAX_PIPELINE_COMMAND_LIMIT;
 		this.maxCommandKeysLimit = options?.maxCommandKeysLimit ?? MAX_COMMAND_KEYS_LIMIT;
-		const loadScript = async (script: string) => {
-			return await this.redis.scriptLoad(script);
-		};
-		const evalSha = async (sha: string, keys: string[], args: string[]) => {
-			return await this.redis.evalsha(sha, keys, args);
-		};
-		this.scripts = createRedisScripts(loadScript, evalSha);
 	}
 
-	async getPartialItems<Item>(
-		keys: ItemCacheKey[],
-		options: CacheClientArgs<Item>,
-	): Promise<Array<Item | null>> {
-		if (keys.length === 0) {
-			return [];
-		}
-		const values: Array<Item | null> = [];
+	async get<Values, const Keys extends ReadonlyArray<CacheKey<keyof Values & string>>>(
+		keys: Keys,
+		decoders: CacheDecoders<Values>,
+	): Promise<CacheResults<Values, Keys>> {
+		const values: Array<string | null> = [];
 		await doBatched(keys, this.maxCommandKeysLimit, async (batch) => {
-			const batchValues = await this.redis.mget<string[]>(batch);
+			const batchValues = await this.redis.mget<Array<string | null>>(batch.map(({ key }) => key));
 			for (const value of batchValues) {
-				values.push(value == null ? null : options.parse(value));
+				values.push(value);
 			}
 		});
-		return values;
+		return decodeValues(keys, values, decoders);
 	}
 
-	async saveItems<Item>(
-		items: Array<[ItemCacheKey, Item]>,
-		options: CacheClientArgs<Item>,
-		saveOptions: CacheClientSaveOptions = {},
+	async save<Values>(
+		entries: ReadonlyArray<CacheEntry<Values>>,
+		codecs: CacheCodecs<Values>,
+		{ ttlMs, disableOverwrite = false }: CacheClientSaveOptions,
 	): Promise<void> {
-		if (items.length === 0) {
-			return;
-		}
-		const expiresAt = Date.now() + options.ttlMs;
-		const serialized = items.map(([key, value]) => ({
-			key,
-			value: options.serialize(value),
-		}));
+		await this.setValues(encodeEntries(entries, codecs), ttlMs, disableOverwrite);
+	}
+
+	async saveWithPrevious<Values, const Entries extends ReadonlyArray<CacheEntry<Values>>>(
+		entries: Entries,
+		codecs: CacheCodecs<Values>,
+		{ ttlMs }: CacheClientWriteOptions,
+	): Promise<CacheResults<Values, Entries>> {
+		const previous = await this.swapValues(encodeEntries(entries, codecs), ttlMs);
+		return decodeValues(entries, previous, codecs);
+	}
+
+	async softDel(keys: ReadonlyArray<CacheKey>, { ttlMs }: CacheClientWriteOptions): Promise<void> {
+		await this.setValues(encodeSoftDeletedEntries(keys), ttlMs, false);
+	}
+
+	async softDelWithPrevious<
+		Values,
+		const Keys extends ReadonlyArray<CacheKey<keyof Values & string>>,
+	>(
+		keys: Keys,
+		decoders: CacheDecoders<Values>,
+		{ ttlMs }: CacheClientWriteOptions,
+	): Promise<CacheResults<Values, Keys>> {
+		const previous = await this.swapValues(encodeSoftDeletedEntries(keys), ttlMs);
+		return decodeValues(keys, previous, decoders);
+	}
+
+	async del(keys: ReadonlyArray<CacheKey>): Promise<void> {
+		await doBatched(keys, this.maxCommandKeysLimit, async (batch) => {
+			await this.redis.unlink(...batch.map(({ key }) => key));
+		});
+	}
+
+	async extend(keys: ReadonlyArray<CacheKey>, { ttlMs }: CacheClientWriteOptions): Promise<void> {
+		const expiresAt = Date.now() + ttlMs;
 		await batchPipeline({
 			makePipeline: () => this.redis.pipeline(),
-			addCommand: (pipeline, item) => {
-				if (saveOptions.disableOverwrite !== true) {
-					pipeline.set(item.key, item.value, { pxat: expiresAt });
+			addCommand: (pipeline, { key }) => {
+				pipeline.pexpireat(key, expiresAt);
+			},
+			executePipeline: async (pipeline) => {
+				await pipeline.exec();
+				return [];
+			},
+			estimateSize: ({ key }) => key.length,
+			items: keys,
+			maxBatchBytes: this.maxPipelineSizeLimit,
+			maxBatchCount: this.maxPipelineCommandLimit,
+		});
+	}
+
+	protected async setValues(entries: EncodedEntry[], ttlMs: number, disableOverwrite: boolean) {
+		const expiresAt = Date.now() + ttlMs;
+		await batchPipeline({
+			makePipeline: () => this.redis.pipeline(),
+			addCommand: (pipeline, entry) => {
+				if (!disableOverwrite) {
+					pipeline.set(entry.key, entry.value, { pxat: expiresAt });
 				} else {
-					pipeline.set(item.key, item.value, { pxat: expiresAt, nx: true });
+					pipeline.set(entry.key, entry.value, { pxat: expiresAt, nx: true });
 				}
 			},
 			executePipeline: async (pipeline) => {
 				await pipeline.exec();
 				return [];
 			},
-			estimateSize: (item) => {
-				return item.key.length + item.value.length;
+			estimateSize: (entry) => {
+				return entry.key.length + entry.value.length;
 			},
-			items: serialized,
+			items: entries,
 			maxBatchBytes: this.maxPipelineSizeLimit,
 			maxBatchCount: this.maxPipelineCommandLimit,
 		});
 	}
 
-	async saveItemsWithDiff<Item>(
-		items: Array<[ItemCacheKey, Item]>,
-		options: CacheClientArgs<Item>,
-	): Promise<Array<Item | null>> {
-		if (items.length === 0) {
-			return [];
-		}
-		const expiresAt = Date.now() + options.ttlMs;
-		const keys: ItemCacheKey[] = new Array(items.length);
-		const values: string[] = new Array(items.length);
-		for (let i = 0; i < items.length; i++) {
-			keys[i] = items[i][0];
-			values[i] = options.serialize(items[i][1]);
-		}
-		const result = await this.scripts.saveWithDiffScript(keys, [...values, expiresAt.toString()]);
-		if (!Array.isArray(result)) {
-			throw new Error(`Unexpected non-array result from Redis script: ${typeof result}`);
-		}
-		return result.map((value) => {
-			if (typeof value === 'string') {
-				return options.parse(value);
-			}
-			return null;
+	protected async swapValues(entries: EncodedEntry[], ttlMs: number) {
+		const expiresAt = Date.now() + ttlMs;
+		return await batchPipeline({
+			makePipeline: () => this.redis.pipeline(),
+			addCommand: (pipeline, entry) => {
+				pipeline.set(entry.key, entry.value, { pxat: expiresAt, get: true });
+			},
+			executePipeline: async (pipeline) => await pipeline.exec<Array<string | null>>(),
+			estimateSize: (entry) => {
+				return entry.key.length + entry.value.length;
+			},
+			items: entries,
+			maxBatchBytes: this.maxPipelineSizeLimit,
+			maxBatchCount: this.maxPipelineCommandLimit,
 		});
-	}
-
-	async deleteItems(keys: ItemCacheKey[]): Promise<void> {
-		if (keys.length === 0) {
-			return;
-		}
-		await doBatched(keys, this.maxCommandKeysLimit, async (batch) => {
-			await this.redis.unlink(...batch);
-		});
-	}
-
-	async deleteItemsWithDiff<Item>(
-		keys: ItemCacheKey[],
-		options: CacheClientArgs<Item>,
-	): Promise<Array<Item | null>> {
-		if (keys.length === 0) {
-			return [];
-		}
-		const result = await this.scripts.deleteWithDiffScript(keys, []);
-		if (!Array.isArray(result)) {
-			throw new Error(`Unexpected non-array result from Redis script: ${typeof result}`);
-		}
-		return result.map((value) => {
-			if (typeof value === 'string') {
-				return options.parse(value);
-			}
-			return null;
-		});
-	}
-
-	async getQuery<QueryMetadata>(
-		key: QueryCacheKey,
-		options: CacheClientArgs<QueryMetadata>,
-	): Promise<QueryMetadata | null> {
-		const meta = await this.redis.get<string>(key);
-		return meta == null ? null : options.parse(meta);
-	}
-
-	async saveQuery<QueryMetadata>(
-		key: QueryCacheKey,
-		indexes: QueryCacheIndexKey[],
-		metadata: QueryMetadata,
-		options: CacheClientArgs<QueryMetadata>,
-	): Promise<void> {
-		const now = Date.now();
-		const expiresAt = now + options.ttlMs;
-		const pipeline = this.redis.pipeline();
-		pipeline.set(key, options.serialize(metadata), { pxat: expiresAt });
-		for (const indexKey of indexes) {
-			pipeline.zadd(indexKey, { score: expiresAt, member: key });
-			pipeline.pexpireat(indexKey, expiresAt + INDEX_BUFFER_MS);
-			pipeline.zremrangebyscore(indexKey, '-inf', now - INDEX_BUFFER_MS);
-		}
-		await pipeline.exec();
-	}
-
-	async deleteQueries(indexes: QueryCacheIndexKey[]): Promise<void> {
-		if (indexes.length === 0) {
-			return;
-		}
-		const result = await this.scripts.deleteQueriesScript(indexes, []);
-		if (typeof result !== 'number') {
-			throw new Error(`Unexpected non-number result from Redis script: ${typeof result}`);
-		}
 	}
 }

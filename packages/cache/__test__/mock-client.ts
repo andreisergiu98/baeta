@@ -1,107 +1,98 @@
 import test from '@baeta/testing';
-import type { CacheClientArgs, CacheClientSaveOptions } from '../lib/client.ts';
-import { CacheClient } from '../lib/client.ts';
-import type { ItemCacheKey, QueryCacheIndexKey, QueryCacheKey } from '../lib/key.ts';
+import { CacheClient, type CacheClientSaveOptions } from '../sdk/client.ts';
+import type { CacheCodecs, CacheDecoders, CacheEntry, CacheResults } from '../sdk/codec.ts';
+import { decodeValues, encodeEntries, encodeSoftDeletedEntries } from '../sdk/index.ts';
+import type { CacheKey } from '../sdk/key.ts';
 
 test('mock cache client', async (t) => {
 	t.pass();
 });
 
 export class MockCacheClient extends CacheClient {
-	items = new Map<string, unknown>();
-	queryMeta = new Map<string, unknown>();
-	queryIndexes = new Map<string, Set<string>>();
+	values = new Map<string, string>();
 
-	async getPartialItems<Item>(
-		keys: ItemCacheKey[],
-		options: CacheClientArgs<Item>,
-	): Promise<Array<Item | null>> {
-		return keys.map((key) => {
-			const value = this.items.get(key);
-			if (value == null) return null;
-			return options.parse(value as string);
-		});
+	async get<Values, const Keys extends ReadonlyArray<CacheKey<keyof Values & string>>>(
+		keys: Keys,
+		decoders: CacheDecoders<Values>,
+	): Promise<CacheResults<Values, Keys>> {
+		const values = keys.map(({ key }) => this.values.get(key));
+		return decodeValues(keys, values, decoders);
 	}
 
-	async saveItems<Item>(
-		items: Array<[ItemCacheKey, Item]>,
-		options: CacheClientArgs<Item>,
-		saveOptions?: CacheClientSaveOptions,
+	async save<Values>(
+		entries: ReadonlyArray<CacheEntry<Values>>,
+		codecs: CacheCodecs<Values>,
+		options: CacheClientSaveOptions,
 	): Promise<void> {
-		for (const [key, value] of items) {
-			if (saveOptions?.disableOverwrite && this.items.has(key)) {
+		for (const { key, value } of encodeEntries(entries, codecs)) {
+			if (options.disableOverwrite && this.values.has(key)) {
 				continue;
 			}
-			this.items.set(key, options.serialize(value));
+			this.values.set(key, value);
 		}
 	}
 
-	async saveItemsWithDiff<Item>(
-		items: Array<[ItemCacheKey, Item]>,
-		options: CacheClientArgs<Item>,
-	): Promise<Array<Item | null>> {
-		const prev = await this.getPartialItems(
-			items.map(([key]) => key),
-			options,
+	async saveWithPrevious<Values, const Entries extends ReadonlyArray<CacheEntry<Values>>>(
+		entries: Entries,
+		codecs: CacheCodecs<Values>,
+		options: CacheClientSaveOptions,
+	): Promise<CacheResults<Values, Entries>> {
+		const prev = await this.get<Values, ReadonlyArray<CacheKey<keyof Values & string>>>(
+			entries,
+			codecs,
 		);
-		await this.saveItems(items, options);
+		await this.save(entries, codecs, { ttlMs: options.ttlMs });
+		return prev as CacheResults<Values, Entries>;
+	}
+
+	async del(keys: ReadonlyArray<CacheKey>): Promise<void> {
+		for (const { key } of keys) {
+			this.values.delete(key);
+		}
+	}
+
+	async softDel(keys: ReadonlyArray<CacheKey>): Promise<void> {
+		for (const { key, value } of encodeSoftDeletedEntries(keys)) {
+			this.values.set(key, value);
+		}
+	}
+
+	async softDelWithPrevious<
+		Values,
+		const Keys extends ReadonlyArray<CacheKey<keyof Values & string>>,
+	>(keys: Keys, decoders: CacheDecoders<Values>): Promise<CacheResults<Values, Keys>> {
+		const prev = await this.get(keys, decoders);
+		await this.softDel(keys);
 		return prev;
 	}
 
-	async deleteItems(keys: ItemCacheKey[]): Promise<void> {
-		for (const key of keys) {
-			this.items.delete(key);
-		}
-	}
-
-	async deleteItemsWithDiff<Item>(
-		keys: ItemCacheKey[],
-		options: CacheClientArgs<Item>,
-	): Promise<Array<Item | null>> {
-		const prev = await this.getPartialItems(keys, options);
-		await this.deleteItems(keys);
-		return prev;
-	}
-
-	async getQuery<QueryMetadata>(key: QueryCacheKey): Promise<QueryMetadata | null> {
-		return (this.queryMeta.get(key) as QueryMetadata) ?? null;
-	}
-
-	async saveQuery<QueryMetadata>(
-		key: QueryCacheKey,
-		indexes: QueryCacheIndexKey[],
-		metadata: QueryMetadata,
-	): Promise<void> {
-		this.queryMeta.set(key, metadata);
-		for (const idx of indexes) {
-			let set = this.queryIndexes.get(idx);
-			if (set == null) {
-				set = new Set();
-				this.queryIndexes.set(idx, set);
-			}
-			set.add(key);
-		}
-	}
-
-	async deleteQueries(indexes: QueryCacheIndexKey[]): Promise<void> {
-		for (const idx of indexes) {
-			const keys = this.queryIndexes.get(idx);
-			if (keys) {
-				for (const key of keys) {
-					this.queryMeta.delete(key);
-				}
-				this.queryIndexes.delete(idx);
-			}
-		}
-	}
+	async extend(): Promise<void> {}
 
 	flushItems() {
-		this.items.clear();
+		this.flush(':item}:');
+	}
+
+	flushQueries() {
+		this.flush(':q:');
+	}
+
+	flushTokens() {
+		this.flush(':tok:');
 	}
 
 	corruptItems() {
-		for (const key of this.items.keys()) {
-			this.items.set(key, 'corrupted');
+		for (const key of this.values.keys()) {
+			if (key.includes(':item}:')) {
+				this.values.set(key, 'corrupted');
+			}
+		}
+	}
+
+	private flush(kind: string) {
+		for (const key of this.values.keys()) {
+			if (key.includes(kind)) {
+				this.values.delete(key);
+			}
 		}
 	}
 }

@@ -10,8 +10,11 @@ const client = new Redis({
 	maxRetriesPerRequest: 0,
 });
 
+const prefixedClient = client.duplicate({ keyPrefix: 'app:' });
+
 test.after.always(async () => {
 	await client.quit();
+	await prefixedClient.quit();
 });
 
 runTestsForClient(
@@ -20,4 +23,12 @@ runTestsForClient(
 	},
 	test,
 	'RedisCacheClient',
+);
+
+runTestsForClient(
+	async () => {
+		return new RedisCacheClient(prefixedClient);
+	},
+	test,
+	'RedisCacheClient with keyPrefix',
 );

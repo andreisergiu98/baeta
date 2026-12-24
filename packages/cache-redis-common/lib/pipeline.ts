@@ -21,7 +21,7 @@ export interface PipelineOptions<Pipeline, Result, Items> {
 	addCommand: (pipeline: Pipeline, item: Items) => void;
 	executePipeline: (pipeline: Pipeline) => Promise<Result[]>;
 	estimateSize: (item: Items) => number;
-	items: Items[];
+	items: ReadonlyArray<Items>;
 	maxBatchBytes: number;
 	maxBatchCount: number;
 	estimateOverheadBytes?: number;
@@ -36,17 +36,19 @@ export async function batchPipeline<Pipeline, Result, Items>({
 	maxBatchBytes,
 	maxBatchCount,
 	estimateOverheadBytes = 100,
-}: PipelineOptions<Pipeline, Result, Items>): Promise<unknown[]> {
+}: PipelineOptions<Pipeline, Result, Items>): Promise<Result[]> {
 	let pipeline = makePipeline();
 	let currentSize = 0;
 	let currentCount = 0;
-	const results: unknown[] = [];
+	const results: Result[] = [];
 
 	for (const item of items) {
 		const size = estimateSize(item) + estimateOverheadBytes;
 		if (currentCount > 0 && (currentSize + size > maxBatchBytes || currentCount >= maxBatchCount)) {
 			const batchResults = await executePipeline(pipeline);
-			results.push(...batchResults);
+			for (const result of batchResults) {
+				results.push(result);
+			}
 			pipeline = makePipeline();
 			currentSize = 0;
 			currentCount = 0;
@@ -58,7 +60,9 @@ export async function batchPipeline<Pipeline, Result, Items>({
 
 	if (currentCount > 0) {
 		const batchResults = await executePipeline(pipeline);
-		results.push(...batchResults);
+		for (const result of batchResults) {
+			results.push(result);
+		}
 	}
 
 	return results;

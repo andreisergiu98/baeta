@@ -10,8 +10,11 @@ const client = new Valkey({
 	maxRetriesPerRequest: 0,
 });
 
+const prefixedClient = client.duplicate({ keyPrefix: 'app:' });
+
 test.after.always(async () => {
 	await client.quit();
+	await prefixedClient.quit();
 });
 
 runTestsForClient(
@@ -20,4 +23,12 @@ runTestsForClient(
 	},
 	test,
 	'ValkeyCacheClient',
+);
+
+runTestsForClient(
+	async () => {
+		return new ValkeyCacheClient(prefixedClient);
+	},
+	test,
+	'ValkeyCacheClient with keyPrefix',
 );

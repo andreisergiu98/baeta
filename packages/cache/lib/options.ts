@@ -13,11 +13,11 @@ export type CacheOptions<Item> = {
 	 */
 	name: string;
 	/**
-	 * Revision number for cache invalidation.
-	 * Incrementing this number will invalidate all existing cache entries for this store.
+	 * Revision for cache invalidation, such as a number or a commit hash.
+	 * Changing it will invalidate all existing cache entries for this store.
 	 * @defaultValue CacheClient options or "default"
 	 */
-	revision?: number;
+	revision?: string | number;
 	/**
 	 * Time-to-live in milliseconds
 	 * @defaultValue CacheClient options or 3_600_000 (1 hour)
@@ -52,7 +52,7 @@ export type CacheOptions<Item> = {
 };
 
 export type OptionalGetRef<Item> = {
-	/*
+	/**
 	 * Optional function to extract a string reference from source objects.
 	 * Will use "id" property by default.
 	 */
@@ -60,7 +60,7 @@ export type OptionalGetRef<Item> = {
 };
 
 export type RequiredGetRef<Item> = {
-	/*
+	/**
 	 * Function to extract a string reference from source objects.
 	 */
 	getRef: (source: Item) => ItemRef;

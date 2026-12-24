@@ -1,5 +1,5 @@
 export async function doBatched<T>(
-	items: T[],
+	items: ReadonlyArray<T>,
 	batchSize: number,
 	fn: (batch: T[]) => Promise<void>,
 ): Promise<void> {

@@ -36,11 +36,12 @@ const env: { BAETA_CACHE: DurableObjectNamespace } = await mf.getBindings();
 const store = env.BAETA_CACHE;
 
 // Warm-up worker
-await new CloudflareCacheClient(store).getPartialItems(['t:s:item:rev_1:id:warmup'], {
-	ttlMs: 1000,
-	serialize: JSON.stringify,
-	parse: JSON.parse,
-});
+await new CloudflareCacheClient(store).get(
+	[{ kind: 'item', key: 't:{s:item}:f1:rev_1:id:warmup' }],
+	{
+		item: { decode: JSON.parse },
+	},
+);
 
 test.after.always(async () => {
 	await mf.dispose();

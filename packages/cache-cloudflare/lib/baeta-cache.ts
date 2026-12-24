@@ -1,9 +1,10 @@
+import type { EncodedEntry } from '@baeta/cache/sdk';
 import { DurableObject } from 'cloudflare:workers';
 import { createActionsRequestHandler } from './actions-handler.ts';
 import { actions } from './actions.ts';
 
 const CLEANUP_INTERVAL_MS = 10_000;
-const BATCH_PARAMS = 99; // max 100 bound params per query, keep 1 spare
+const BATCH_PARAMS = 98; // max 100 bound params per query, keep 2 spare
 
 function batchByParams<T>(items: T[], paramsPerItem: number): T[][] {
 	const batchSize = Math.floor(BATCH_PARAMS / paramsPerItem);
@@ -23,40 +24,22 @@ export class BaetaCache extends DurableObject {
 		this.sql = ctx.storage.sql;
 		this.migrate();
 		this.handler = createActionsRequestHandler(actions, {
-			getPartialItems: (args) => this.getPartialItems(args.keys),
-			saveItems: (args) => this.saveItems(args.items, args.expiresAt, args.disableOverwrite),
-			saveItemsWithDiff: (args) => this.saveItemsWithDiff(args.items, args.expiresAt),
-			deleteItems: (args) => this.deleteItems(args.keys),
-			deleteItemsWithDiff: (args) => this.deleteItemsWithDiff(args.keys),
-			getQuery: (args) => this.getQuery(args.key),
-			saveQuery: (args) => this.saveQuery(args.key, args.indexes, args.metadata, args.expiresAt),
-			deleteQueries: (args) => this.deleteQueries(args.indexes),
+			get: (args) => this.get(args.keys),
+			save: (args) => this.save(args.entries, args.expiresAt, args.disableOverwrite),
+			saveWithPrevious: (args) => this.saveWithPrevious(args.entries, args.expiresAt),
+			del: (args) => this.del(args.keys),
+			extend: (args) => this.extend(args.keys, args.expiresAt),
 		});
 	}
 
 	private migrate() {
 		this.sql.exec(`
-			CREATE TABLE IF NOT EXISTS items (
+			CREATE TABLE IF NOT EXISTS entries (
 				key TEXT PRIMARY KEY,
 				value TEXT NOT NULL,
 				expires_at INTEGER NOT NULL
 			) WITHOUT ROWID;
-			CREATE INDEX IF NOT EXISTS idx_items_expires ON items(expires_at);
-
-			CREATE TABLE IF NOT EXISTS queries (
-				key TEXT PRIMARY KEY,
-				metadata TEXT NOT NULL,
-				expires_at INTEGER NOT NULL
-			) WITHOUT ROWID;
-			CREATE INDEX IF NOT EXISTS idx_queries_expires ON queries(expires_at);
-
-			CREATE TABLE IF NOT EXISTS query_indexes (
-				index_key TEXT NOT NULL,
-				query_key TEXT NOT NULL,
-				expires_at INTEGER NOT NULL,
-				PRIMARY KEY (index_key, query_key)
-			) WITHOUT ROWID;
-			CREATE INDEX IF NOT EXISTS idx_qi_expires ON query_indexes(expires_at);
+			CREATE INDEX IF NOT EXISTS idx_entries_expires ON entries(expires_at);
 		`);
 	}
 
@@ -64,12 +47,12 @@ export class BaetaCache extends DurableObject {
 		return await this.handler(request);
 	}
 
-	getPartialItems(keys: string[]) {
+	get(keys: string[]) {
 		const results: (string | null)[] = [];
 		for (const batch of batchByParams(keys, 1)) {
 			const placeholders = batch.map(() => '?').join(',');
 			const rows = this.sql.exec<{ key: string; value: string }>(
-				`SELECT key, value FROM items WHERE key IN (${placeholders}) AND expires_at > ?`,
+				`SELECT key, value FROM entries WHERE key IN (${placeholders}) AND expires_at > ?`,
 				...batch,
 				Date.now(),
 			);
@@ -84,107 +67,63 @@ export class BaetaCache extends DurableObject {
 		return results;
 	}
 
-	async saveItems(items: Array<[string, string]>, expiresAt: number, disableOverwrite: boolean) {
+	async save(entries: EncodedEntry[], expiresAt: number, disableOverwrite: boolean) {
 		if (disableOverwrite) {
-			// Clean-up expired items before inserting new ones so we don't ignore valid items
-			this.sql.exec(`DELETE FROM items WHERE expires_at <= ?`, Date.now());
+			// Clean-up expired entries before inserting new ones so we don't ignore valid entries
+			this.sql.exec(`DELETE FROM entries WHERE expires_at <= ?`, Date.now());
 		}
 		const verb = disableOverwrite ? 'INSERT OR IGNORE' : 'INSERT OR REPLACE';
-		for (const batch of batchByParams(items, 3)) {
+		for (const batch of batchByParams(entries, 3)) {
 			const placeholders = batch.map(() => '(?, ?, ?)').join(',');
 			this.sql.exec(
-				`${verb} INTO items (key, value, expires_at) VALUES ${placeholders}`,
-				...batch.flatMap(([key, value]) => [key, value, expiresAt]),
+				`${verb} INTO entries (key, value, expires_at) VALUES ${placeholders}`,
+				...batch.flatMap(({ key, value }) => [key, value, expiresAt]),
 			);
 		}
 		await this.ensureAlarm();
 	}
 
-	async saveItemsWithDiff(items: Array<[string, string]>, expiresAt: number) {
-		const keys = items.map(([key]) => key);
-		const currentValues = this.getPartialItems(keys);
-		for (const batch of batchByParams(items, 3)) {
+	async saveWithPrevious(entries: EncodedEntry[], expiresAt: number) {
+		const keys = entries.map(({ key }) => key);
+		const currentValues = this.get(keys);
+		for (const batch of batchByParams(entries, 3)) {
 			const placeholders = batch.map(() => '(?, ?, ?)').join(',');
 			this.sql.exec(
-				`INSERT OR REPLACE INTO items (key, value, expires_at) VALUES ${placeholders}`,
-				...batch.flatMap(([key, value]) => [key, value, expiresAt]),
+				`INSERT OR REPLACE INTO entries (key, value, expires_at) VALUES ${placeholders}`,
+				...batch.flatMap(({ key, value }) => [key, value, expiresAt]),
 			);
 		}
 		await this.ensureAlarm();
 		return currentValues;
 	}
 
-	deleteItems(keys: string[]) {
+	del(keys: string[]) {
 		for (const batch of batchByParams(keys, 1)) {
 			const placeholders = batch.map(() => '?').join(',');
-			this.sql.exec(`DELETE FROM items WHERE key IN (${placeholders})`, ...batch);
+			this.sql.exec(`DELETE FROM entries WHERE key IN (${placeholders})`, ...batch);
 		}
 	}
 
-	deleteItemsWithDiff(keys: string[]) {
-		const currentValues = this.getPartialItems(keys);
-		this.deleteItems(keys);
-		return currentValues;
-	}
-
-	getQuery(key: string) {
-		const row = this.sql
-			.exec<{ metadata: string }>(
-				'SELECT metadata FROM queries WHERE key = ? AND expires_at > ?',
-				key,
-				Date.now(),
-			)
-			.toArray()
-			.at(0);
-		return row?.metadata ? row.metadata : null;
-	}
-
-	async saveQuery(queryKey: string, indexKeys: string[], metadata: string, expiresAt: number) {
-		this.sql.exec(
-			'INSERT OR REPLACE INTO queries (key, metadata, expires_at) VALUES (?, ?, ?)',
-			queryKey,
-			metadata,
-			expiresAt,
-		);
-		for (const batch of batchByParams(indexKeys, 3)) {
-			const placeholders = batch.map(() => '(?, ?, ?)').join(',');
-			this.sql.exec(
-				`INSERT OR REPLACE INTO query_indexes (index_key, query_key, expires_at) VALUES ${placeholders}`,
-				...batch.flatMap((indexKey) => [indexKey, queryKey, expiresAt]),
-			);
-		}
-		await this.ensureAlarm();
-	}
-
-	deleteQueries(indexKeys: string[]) {
-		for (const batch of batchByParams(indexKeys, 1)) {
+	extend(keys: string[], expiresAt: number) {
+		for (const batch of batchByParams(keys, 1)) {
 			const placeholders = batch.map(() => '?').join(',');
 			this.sql.exec(
-				`DELETE FROM queries WHERE key IN (
-					SELECT query_key FROM query_indexes WHERE index_key IN (${placeholders})
-				)`,
+				`UPDATE entries SET expires_at = ? WHERE key IN (${placeholders}) AND expires_at > ?`,
+				expiresAt,
 				...batch,
+				Date.now(),
 			);
-			this.sql.exec(`DELETE FROM query_indexes WHERE index_key IN (${placeholders})`, ...batch);
 		}
 	}
 
 	override async alarm() {
 		const now = Date.now();
 
-		this.sql.exec('DELETE FROM items WHERE expires_at <= ?', now);
-		this.sql.exec('DELETE FROM queries WHERE expires_at <= ?', now);
-		this.sql.exec('DELETE FROM query_indexes WHERE expires_at <= ?', now);
+		this.sql.exec('DELETE FROM entries WHERE expires_at <= ?', now);
 
 		// re-schedule only if there's still data
 		const { remaining } = this.sql
-			.exec<{ remaining: number }>(
-				`SELECT (
-					EXISTS(SELECT 1 FROM items) OR
-					EXISTS(SELECT 1 FROM queries) OR
-					EXISTS(SELECT 1 FROM query_indexes)
-				) AS remaining`,
-			)
+			.exec<{ remaining: number }>('SELECT EXISTS(SELECT 1 FROM entries) AS remaining')
 			.one();
 
 		if (remaining > 0) {

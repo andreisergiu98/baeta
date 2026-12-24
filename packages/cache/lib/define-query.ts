@@ -13,6 +13,8 @@ import type {
 	QueryTag,
 } from './query.ts';
 import type { CacheStore } from './store.ts';
+import { assertValidTtl } from './ttl.ts';
+import { toArray } from './utils.ts';
 
 export type QueryFactory<
 	Result extends QueryResult<Item>,
@@ -47,45 +49,37 @@ export function defineQuery<
 			revision: options.revision,
 		};
 
-		const resolve = async (args: Args): Promise<Result> => {
-			const fromCache = await store
-				.getQuery({
-					...tag,
-					args,
-				})
-				.catch((err) => {
-					logger.error({
-						type: 'query-cache',
-						message: `Failed to get query result for ${name}. Proceeding without caching.`,
-						error: err,
-					});
-					return null;
-				});
+		assertValidTtl(options.ttlMs, `query "${name}"`);
 
-			if (fromCache != null) {
-				return fromCache.query as Result;
+		const call = async (args: Args): Promise<Result> => {
+			const query = { ...tag, args, indexes: buildIndexes(args, options.indexArgsBy) };
+
+			const { cached, tokens } = await store.getQuery(query, options.ttlMs).catch((err) => {
+				logger.error({
+					type: 'query-cache',
+					message: `Failed to get query result for ${name}. Proceeding without caching.`,
+					error: err,
+				});
+				return { cached: null, tokens: null };
+			});
+
+			if (cached != null) {
+				return cached.data as Result;
 			}
 
 			const data = await options.resolve(args);
 
-			await store
-				.saveQuery(
-					{
-						...tag,
-						args,
-						data,
-						indexes: buildIndexes(args, options.indexArgsBy),
-					},
-					options.replaceExistingItems,
-					options.ttlMs,
-				)
-				.catch((err) => {
-					logger.error({
-						type: 'query-cache',
-						message: `Failed to save query result for ${name}. Proceeding without caching.`,
-						error: err,
-					});
+			if (tokens == null) {
+				return data;
+			}
+
+			await store.saveQuery({ ...query, data }, tokens, options.ttlMs).catch((err) => {
+				logger.error({
+					type: 'query-cache',
+					message: `Failed to save query result for ${name}. Proceeding without caching.`,
+					error: err,
 				});
+			});
 
 			return data;
 		};
@@ -100,32 +94,29 @@ export function defineQuery<
 		const invalidateByArgs = async (
 			args: Partial<IndexedQueryArgs<Args, Indexes>> | Partial<IndexedQueryArgs<Args, Indexes>>[],
 		) => {
-			const argsArray = Array.isArray(args) ? args : [args];
-			const deletePromises = argsArray.map((args) =>
-				store.deleteQueries({
-					...tag,
-					indexes: buildIndexes(args, options.indexArgsBy),
-				}),
+			await Promise.all(
+				toArray(args).map((args) =>
+					store.deleteQueries({
+						...tag,
+						indexes: buildIndexes(args, options.indexArgsBy),
+					}),
+				),
 			);
-			await Promise.all(deletePromises);
 		};
 
 		const helpers: QueryHelpersWithIndexes<Args, Indexes> = {
 			invalidateAll,
 			invalidateByArgs,
 		};
-		const helpersCast: QueryHelpers<Args, Indexes> = helpers as QueryHelpers<Args, Indexes>;
-
-		const { onUpdate, onDelete, onInsert } = options;
 
 		const hooks = {
-			onUpdate: hookWithHelpers(helpersCast, onUpdate),
-			onInsert: hookWithHelpers(helpersCast, onInsert),
-			onDelete: hookWithHelpers(helpersCast, onDelete),
+			onUpdate: hookWithHelpers(helpers as QueryHelpers<Args, Indexes>, options.onUpdate),
+			onInsert: hookWithHelpers(helpers as QueryHelpers<Args, Indexes>, options.onInsert),
+			onDelete: hookWithHelpers(helpers as QueryHelpers<Args, Indexes>, options.onDelete),
 		};
 
 		return {
-			call: resolve,
+			call,
 			tag,
 			helpers,
 			hooks,

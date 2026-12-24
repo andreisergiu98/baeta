@@ -1,40 +1,78 @@
-import { hash } from 'ohash';
-import type { QueryArgs, QueryIndex } from './query.ts';
+import { digest } from 'ohash/crypto';
+import { configure } from 'safe-stable-stringify';
+import type { CacheKey } from '../sdk/key.ts';
+import type { ItemRef } from './item.ts';
+import { DEFAULT_NAMESPACE, DEFAULT_REVISION } from './options.ts';
+import type { QueryArgs, QueryIndex, QueryTag, QueryTagWithIndexes } from './query.ts';
 
-export type QueryCacheKey = `${QueryCacheKeyPrefix}:${QueryCacheKeyId}`;
-export type QueryCacheIndexKey = `${QueryCacheKeyPrefix}:${QueryCacheIndexKeyId}`;
-export type QueryCacheKeyId = `id:${string}`;
-export type QueryCacheIndexKeyId = `idx:${string}`;
-export type QueryCacheKeyPrefix = `${string}:${string}:query:${string}:${CacheRevisionId}`; // $namespace:$storeName:query:$queryName:rev_$value
-
-export type ItemCacheKey = `${ItemCacheKeyPrefix}:${ItemCacheKeyId}`;
-export type ItemCacheKeyId = `id:${string}`;
-export type ItemCacheKeyPrefix = `${string}:${string}:item:${CacheRevisionId}`; // $namespace:$storeName:item:rev_$value
-
-export type CacheRevisionId = `rev_${string}`;
-
-export function buildCacheRevisionId(revision: string): CacheRevisionId {
-	return `rev_${revision}`;
+export interface CacheKeysOptions {
+	name: string;
+	namespace?: string;
+	revision?: string | number;
 }
 
-export function buildItemCacheKeyId(id: string): ItemCacheKeyId {
-	return `id:${id}`;
-}
+const ITEM_FORMAT = 'f1';
+const QUERY_FORMAT = 'f1';
+const ALL_QUERIES_TOKEN = 'tok:all';
+const UNFILTERED_QUERIES_TOKEN = 'tok:unfiltered';
 
-export function buildQueryCacheKeyId(args: QueryArgs): QueryCacheKeyId {
-	return `id:${hash(args)}`;
-}
+const stringify = configure({ strict: true });
 
-export function buildQueryCacheIndexKeyId(index?: QueryIndex): QueryCacheIndexKeyId {
-	if (index == null) {
-		return 'idx:';
+export class CacheKeys {
+	private readonly itemPrefix: string;
+	private readonly queryPrefix: string;
+	private readonly revision: string | number;
+
+	constructor({
+		name,
+		namespace = DEFAULT_NAMESPACE,
+		revision = DEFAULT_REVISION,
+	}: CacheKeysOptions) {
+		this.itemPrefix = `${namespace}:{${name}:item}:${ITEM_FORMAT}:rev_${revision}:id:`;
+		this.queryPrefix = `${namespace}:{${name}:query:`;
+		this.revision = revision;
 	}
-	return `idx:${hash(index)}`;
+
+	item(ref: ItemRef): CacheKey<'item'> {
+		return { kind: 'item', key: `${this.itemPrefix}${ref}` };
+	}
+
+	query(query: QueryTag & { args: QueryArgs }): CacheKey<'query'> {
+		const revision = `rev_${this.revision}_${query.revision ?? DEFAULT_REVISION}`;
+		return {
+			kind: 'query',
+			key: this.queryKey(query, `${QUERY_FORMAT}:${revision}:q:${hash(query.args)}`),
+		};
+	}
+
+	tokens(query: QueryTagWithIndexes): Array<CacheKey<'token'>> {
+		const keys = [this.token(query, ALL_QUERIES_TOKEN), ...this.indexTokens(query)];
+		if (query.indexes.every(([, value]) => value === null)) {
+			keys.push(this.token(query, UNFILTERED_QUERIES_TOKEN));
+		}
+		return keys;
+	}
+
+	invalidatedTokens(query: QueryTagWithIndexes): Array<CacheKey<'token'>> {
+		if (query.indexes.length === 0) {
+			return [this.token(query, ALL_QUERIES_TOKEN)];
+		}
+		return [this.token(query, UNFILTERED_QUERIES_TOKEN), ...this.indexTokens(query)];
+	}
+
+	private indexTokens(query: QueryTagWithIndexes): Array<CacheKey<'token'>> {
+		return query.indexes.map((index) => this.token(query, `tok:${hash(index)}`));
+	}
+
+	private token(query: QueryTag, id: string): CacheKey<'token'> {
+		return { kind: 'token', key: this.queryKey(query, id) };
+	}
+
+	private queryKey(query: QueryTag, id: string): string {
+		return `${this.queryPrefix}${query.name}}:${id}`;
+	}
 }
 
-export function buildQueryCacheIndexKeysIds(indexes: QueryIndex[]): QueryCacheIndexKeyId[] {
-	if (indexes.length === 0) {
-		return ['idx:'];
-	}
-	return indexes.map((idx) => buildQueryCacheIndexKeyId(idx));
+function hash(value: QueryArgs | QueryIndex): string {
+	return digest(stringify(value));
 }

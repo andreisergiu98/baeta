@@ -566,48 +566,46 @@ test('multiple queries with different indexes coexist independently', async (t) 
  * Insert, update and delete operations should reject if the client throws an error during save or delete operations
  */
 
-test('query falls back to resolver when client.getQuery throws', async (t) => {
+test('query falls back to resolver when client.get throws', async (t) => {
 	const { client, cache, resolvers } = createTestCacheWithQueries();
-	const stub = sinon.stub(client, 'getQuery').rejects(new Error('getQuery failed'));
+	const stub = sinon.stub(client, 'get').rejects(new Error('get failed'));
 	const result = await cache.queries.findUser({ id: '1' });
 	t.deepEqual(result, { id: '1', name: 'Name 1', orgId: 'org1' });
 	t.is(resolvers.findUser.callCount, 1);
 	stub.restore();
 });
 
-test('query returns data even when client.saveQuery throws', async (t) => {
+test('query returns data even when client.save throws', async (t) => {
 	const { client, cache, resolvers } = createTestCacheWithQueries();
-	const stub = sinon.stub(client, 'saveQuery').rejects(new Error('saveQuery failed'));
+	const stub = sinon.stub(client, 'save').rejects(new Error('save failed'));
 	const result = await cache.queries.findUser({ id: '2' });
 	t.deepEqual(result, { id: '2', name: 'Name 2', orgId: 'org2' });
 	t.is(resolvers.findUser.callCount, 1);
 	stub.restore();
 });
 
-test('insert rejects when client.saveItems throws', async (t) => {
+test('insert rejects when client.save throws', async (t) => {
 	const { client, cache } = createTestCache();
-	const stub = sinon.stub(client, 'saveItems').rejects(new Error('saveItems failed'));
-	await t.throwsAsync(() => cache.insert(mockItem()), { message: 'saveItems failed' });
+	const stub = sinon.stub(client, 'save').rejects(new Error('save failed'));
+	await t.throwsAsync(() => cache.insert(mockItem()), { message: 'save failed' });
 	stub.restore();
 });
 
-test('update rejects when client.saveItemsWithDiff throws', async (t) => {
+test('update rejects when client.saveWithPrevious throws', async (t) => {
 	const { client, cache } = createTestCacheWithQueries();
-	const stub = sinon
-		.stub(client, 'saveItemsWithDiff')
-		.rejects(new Error('saveItemsWithDiff failed'));
+	const stub = sinon.stub(client, 'saveWithPrevious').rejects(new Error('saveWithPrevious failed'));
 	await t.throwsAsync(() => cache.update({ id: '1', name: 'Updated', orgId: 'org1' }), {
-		message: 'saveItemsWithDiff failed',
+		message: 'saveWithPrevious failed',
 	});
 	stub.restore();
 });
 
-test('delete rejects when client.deleteItemsWithDiff throws', async (t) => {
+test('delete rejects when client.softDelWithPrevious throws', async (t) => {
 	const { client, cache } = createTestCacheWithQueries();
 	const stub = sinon
-		.stub(client, 'deleteItemsWithDiff')
-		.rejects(new Error('deleteItemsWithDiff failed'));
-	await t.throwsAsync(() => cache.delete('1'), { message: 'deleteItemsWithDiff failed' });
+		.stub(client, 'softDelWithPrevious')
+		.rejects(new Error('softDelWithPrevious failed'));
+	await t.throwsAsync(() => cache.delete('1'), { message: 'softDelWithPrevious failed' });
 	stub.restore();
 });
 
@@ -661,8 +659,7 @@ test('query does not overwrite items updated via cache.update', async (t) => {
 	t.deepEqual(updatedItem, { id: '1', name: 'Updated Name', orgId: 'org1' });
 
 	// 4. Clear query metadata to force re-resolution (simulating query cache miss)
-	client.queryMeta.clear();
-	client.queryIndexes.clear();
+	client.flushQueries();
 
 	// 5. Re-resolve the query — resolver returns original stale data
 	const result2 = await cache.queries.findUser({ id: '1' });
@@ -674,55 +671,71 @@ test('query does not overwrite items updated via cache.update', async (t) => {
 	t.deepEqual(itemAfterQuery, { id: '1', name: 'Updated Name', orgId: 'org1' });
 });
 
-test('query overwrites items when replaceExistingItems is set', async (t) => {
-	const database = [
-		{ id: '1', name: 'Name 1', orgId: 'org1' },
-		{ id: '2', name: 'Name 2', orgId: 'org2' },
-	];
+test('query is resolved again when its tokens are evicted', async (t) => {
+	const { client, cache, resolvers } = createTestCacheWithQueries();
+	await cache.queries.findUser({ id: '1' });
+	client.flushTokens();
+	await cache.queries.findUser({ id: '1' });
+	await cache.queries.findUser({ id: '1' });
+	t.is(resolvers.findUser.callCount, 2);
+});
 
-	const client = new MockCacheClient();
-	const resolver = stubResolver(async (args: { id: string }) => {
-		return database.find((item) => item.id === args.id) ?? null;
-	});
+test('query skips the cache when its args cannot be serialized', async (t) => {
+	const { cache, resolvers } = createTestCacheWithQueries();
+	const id = Number.NaN as unknown as string;
+	await cache.queries.findUser({ id });
+	await cache.queries.findUser({ id });
+	t.is(resolvers.findUser.callCount, 2);
+});
 
-	const cache = createCache<TestItem>(client, {
+test('invalidateByArgs - invalidates queries with no indexed arg set', async (t) => {
+	const resolve = sinon.stub().resolves([]);
+	const cache = createCache<TestItem>(new MockCacheClient(), {
 		name: 'test',
 		parse: (v) => JSON.parse(v) as TestItem,
 		serialize: (v) => JSON.stringify(v),
-		getRef: (item) => item.id,
 	})
 		.withQueries({
-			findUser: defineQuery({
-				resolve: resolver,
-				replaceExistingItems: true,
-				indexArgsBy: { id: true },
-				onInsert(values, helpers) {
-					return helpers.invalidateByArgs(values.map(({ id }) => ({ id })));
-				},
-				onDelete(refs, helpers) {
-					return helpers.invalidateByArgs(refs.map(({ ref }) => ({ id: ref.toString() })));
+			findUsers: defineQuery({
+				resolve: async (args: {
+					orgId: string | null;
+					name: string | null;
+					first?: number;
+				}): Promise<TestItem[]> => resolve(args),
+				indexArgsBy: { orgId: true, name: true },
+				onInsert(items, helpers) {
+					return helpers.invalidateByArgs(items.map(({ orgId }) => ({ orgId })));
 				},
 			}),
 		})
 		.build();
 
-	// 1. Populate the query cache
-	const result1 = await cache.queries.findUser({ id: '1' });
-	t.deepEqual(result1, { id: '1', name: 'Name 1', orgId: 'org1' });
+	const calls = [
+		{ args: { orgId: null, name: null }, resolvedAgain: true },
+		{ args: { orgId: null, name: null, first: 10 }, resolvedAgain: true },
+		{ args: { orgId: 'org1', name: null }, resolvedAgain: true },
+		{ args: { orgId: 'org2', name: null }, resolvedAgain: false },
+		{ args: { orgId: null, name: 'Name' }, resolvedAgain: false },
+	];
+	for (const { args } of calls) {
+		await cache.queries.findUsers(args);
+	}
+	await cache.insert(mockItem({ orgId: 'org1' }), { waitForHooks: true });
 
-	// 2. Update the item directly
-	await cache.update({ id: '1', name: 'Updated Name', orgId: 'org1' }, { waitForHooks: true });
-	const updatedItem = await cache.get('1');
-	t.deepEqual(updatedItem, { id: '1', name: 'Updated Name', orgId: 'org1' });
-
-	// 3. Clear query metadata to force re-resolution
-	client.queryMeta.clear();
-	client.queryIndexes.clear();
-
-	// 4. Re-resolve — with replaceExistingItems, stale data SHOULD overwrite
-	await cache.queries.findUser({ id: '1' });
-
-	// 5. The item should be overwritten with the stale query data
-	const itemAfterQuery = await cache.get('1');
-	t.deepEqual(itemAfterQuery, { id: '1', name: 'Name 1', orgId: 'org1' });
+	for (const { args, resolvedAgain } of calls) {
+		resolve.resetHistory();
+		await cache.queries.findUsers(args);
+		t.is(resolve.called, resolvedAgain, JSON.stringify(args));
+	}
 });
+
+for (const ttlMs of [0, -1, 1.5, Number.NaN]) {
+	test(`defineQuery throws for ttlMs ${ttlMs}`, (t) => {
+		const factory = createCache<TestItem>(new MockCacheClient(), {
+			name: 'test',
+			parse: (v) => JSON.parse(v) as TestItem,
+			serialize: (v) => JSON.stringify(v),
+		}).withQueries({ findUser: defineQuery({ resolve: async () => null, ttlMs }) });
+		t.throws(() => factory.build(), { message: /Invalid ttlMs for query "findUser"/ });
+	});
+}

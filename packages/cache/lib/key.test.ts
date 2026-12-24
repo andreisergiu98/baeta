@@ -1,76 +1,119 @@
 import test from '@baeta/testing';
-import { hash } from 'ohash';
-import {
-	buildCacheRevisionId,
-	buildItemCacheKeyId,
-	buildQueryCacheIndexKeyId,
-	buildQueryCacheIndexKeysIds,
-	buildQueryCacheKeyId,
-} from './key.ts';
-import type { QueryIndexValue } from './query.ts';
+import { CacheKeys } from './key.ts';
+import type { QueryArgs } from './query.ts';
 
-test('buildCacheRevisionId - prefixes with rev_', (t) => {
-	t.is(buildCacheRevisionId('1'), 'rev_1');
+const keys = new CacheKeys({ namespace: 'ns', name: 'test', revision: '1' });
+const tag = { name: 'q', revision: undefined };
+
+function queryKey(args: QueryArgs) {
+	return keys.query({ ...tag, args }).key;
+}
+
+test('item - has proper format', (t) => {
+	t.deepEqual(keys.item('abc'), { kind: 'item', key: 'ns:{test:item}:f1:rev_1:id:abc' });
+	t.deepEqual(keys.item(1), { kind: 'item', key: 'ns:{test:item}:f1:rev_1:id:1' });
+	t.deepEqual(keys.item(1n), { kind: 'item', key: 'ns:{test:item}:f1:rev_1:id:1' });
 });
 
-test('buildItemCacheKeyId - prefixes with id:', (t) => {
-	t.is(buildItemCacheKeyId('user-1'), 'id:user-1');
-});
-
-test('buildQueryCacheKeyId - deterministic for same args', (t) => {
-	const a = buildQueryCacheKeyId({ name: 'Alice' });
-	const b = buildQueryCacheKeyId({ name: 'Alice' });
-	t.is(a, b);
-});
-
-test('buildQueryCacheKeyId - different for different args', (t) => {
-	const a = buildQueryCacheKeyId({ name: 'Alice' });
-	const b = buildQueryCacheKeyId({ name: 'Bob' });
-	t.not(a, b);
-});
-
-test('buildQueryCacheKeyId - starts with id:', (t) => {
-	const result = buildQueryCacheKeyId({ x: 1 });
-	const argsHash = hash({ x: 1 });
-	t.is(result, `id:${argsHash}`);
-});
-
-test('buildQueryCacheIndexKeyId - returns idx: for undefined', (t) => {
-	t.is(buildQueryCacheIndexKeyId(undefined), 'idx:');
-});
-
-test('buildQueryCacheIndexKeyId - returns proper id for all types', (t) => {
-	const indexes: [string, QueryIndexValue][] = [
-		['null', null],
-		['number', 1],
-		['true', true],
-		['false', false],
-		['str', 'value'],
-		['empty', ''],
-	];
-	const expectedHashes = indexes.map((idx) => hash(idx));
-	const results = indexes.map((idx) => buildQueryCacheIndexKeyId(idx));
-	t.deepEqual(
-		results,
-		expectedHashes.map((h) => `idx:${h}`),
+test('uses the default namespace and revision', (t) => {
+	const defaults = new CacheKeys({ name: 'test' });
+	t.deepEqual(defaults.item('abc'), {
+		kind: 'item',
+		key: 'baeta:{test:item}:f1:rev_default:id:abc',
+	});
+	t.true(
+		defaults
+			.query({ ...tag, args: {} })
+			.key.startsWith('baeta:{test:query:q}:f1:rev_default_default:q:'),
 	);
 });
 
-test('buildQueryCacheIndexKeyId - distinguishes value types', (t) => {
-	t.not(buildQueryCacheIndexKeyId(['userId', 1]), buildQueryCacheIndexKeyId(['userId', '1']));
-	t.not(buildQueryCacheIndexKeyId(['flag', true]), buildQueryCacheIndexKeyId(['flag', 'true']));
-	t.not(buildQueryCacheIndexKeyId(['value', null]), buildQueryCacheIndexKeyId(['value', 'null']));
+test('query - has proper format', (t) => {
+	t.is(keys.query({ ...tag, args: {} }).kind, 'query');
+	t.regex(queryKey({ x: 1 }), /^ns:\{test:query:q\}:f1:rev_1_default:q:[\w-]{43}$/);
 });
 
-test('buildQueryCacheIndexKeysIds - empty array returns [idx:]', (t) => {
-	t.deepEqual(buildQueryCacheIndexKeysIds([]), ['idx:']);
+test('query - combines store and query revision', (t) => {
+	const key = keys.query({ name: 'q', revision: 2, args: {} });
+	t.true(key.key.startsWith('ns:{test:query:q}:f1:rev_1_2:q:'));
 });
 
-test('buildQueryCacheIndexKeysIds - maps each index', (t) => {
-	const result = buildQueryCacheIndexKeysIds([
-		['name', 'Alice'],
-		['age', 30],
+test('query - ignores key order', (t) => {
+	t.is(queryKey({ a: 1, b: { c: 1, d: 2 } }), queryKey({ b: { d: 2, c: 1 }, a: 1 }));
+});
+
+const distinctArgs: Array<[string, QueryArgs, QueryArgs]> = [
+	['values', { name: 'Alice' }, { name: 'Bob' }],
+	['value types', { id: 1 }, { id: '1' }],
+	['null and missing', { id: null }, {}],
+	['array order', { ids: [1, 2] }, { ids: [2, 1] }],
+	[
+		'quotes in strings',
+		{ status: 'draft', visibility: 'private' },
+		{ status: "draft',visibility:'private" },
+	],
+	['quotes in arrays', { ids: ['1', '2'] }, { ids: ["1','2"] }],
+	['separators in keys', { a: 1, b: 2 }, { 'a:1,b': 2 }],
+	['JSON in strings', { a: '1","b":"2' }, { a: '1', b: '2' }],
+];
+
+for (const [name, a, b] of distinctArgs) {
+	test(`query - distinguishes ${name}`, (t) => {
+		t.not(queryKey(a), queryKey(b));
+	});
+}
+
+test('query - throws for values that JSON cannot represent', (t) => {
+	t.throws(() => queryKey({ x: Number.NaN }));
+});
+
+test('tokens - has a token for all queries and for each index', (t) => {
+	const tokens = keys.tokens({
+		...tag,
+		indexes: [
+			['str', 'value'],
+			['null', null],
+		],
+	});
+	t.is(tokens.length, 3);
+	t.deepEqual(tokens[0], { kind: 'token', key: 'ns:{test:query:q}:tok:all' });
+	t.regex(tokens[1].key, /^ns:\{test:query:q\}:tok:[\w-]{43}$/);
+	t.regex(tokens[2].key, /^ns:\{test:query:q\}:tok:[\w-]{43}$/);
+	t.not(tokens[1].key, tokens[2].key);
+});
+
+test('tokens - has the unfiltered token if no indexed arg is set', (t) => {
+	const unfiltered = 'ns:{test:query:q}:tok:unfiltered';
+	t.true(keys.tokens({ ...tag, indexes: [] }).some(({ key }) => key === unfiltered));
+	t.true(keys.tokens({ ...tag, indexes: [['a', null]] }).some(({ key }) => key === unfiltered));
+	t.false(keys.tokens({ ...tag, indexes: [['a', false]] }).some(({ key }) => key === unfiltered));
+});
+
+test('tokens - distinguishes value types', (t) => {
+	const token = (index: [string, string | number | boolean | null]) =>
+		keys.tokens({ ...tag, indexes: [index] })[1].key;
+	t.not(token(['userId', 1]), token(['userId', '1']));
+	t.not(token(['flag', true]), token(['flag', 'true']));
+	t.not(token(['value', null]), token(['value', 'null']));
+});
+
+test('tokens - do not include the revision', (t) => {
+	const other = new CacheKeys({ namespace: 'ns', name: 'test', revision: '2' });
+	const query = { name: 'q', revision: 3, indexes: [] };
+	t.deepEqual(other.tokens(query), keys.tokens({ ...tag, indexes: [] }));
+});
+
+test('invalidatedTokens - is the token for all queries if there are no indexes', (t) => {
+	t.deepEqual(keys.invalidatedTokens({ ...tag, indexes: [] }), [
+		{ kind: 'token', key: 'ns:{test:query:q}:tok:all' },
 	]);
-	t.is(result.length, 2);
-	t.true(result.every((r) => r.startsWith('idx:')));
+});
+
+test('invalidatedTokens - is the unfiltered token and each index token', (t) => {
+	const query = { ...tag, indexes: [['a', 1]] as Array<[string, number]> };
+	const [, indexToken] = keys.tokens(query);
+	t.deepEqual(keys.invalidatedTokens(query), [
+		{ kind: 'token', key: 'ns:{test:query:q}:tok:unfiltered' },
+		indexToken,
+	]);
 });

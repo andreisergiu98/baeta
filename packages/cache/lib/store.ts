@@ -1,23 +1,23 @@
 import DataLoader from 'dataloader';
-import type { CacheClient, CacheClientArgs } from './client.ts';
-import { assertValidRefType, type ItemRef } from './item.ts';
+import type { CacheClient } from '../sdk/client.ts';
+import type { CacheCodec, CacheCodecs, CacheDecoders } from '../sdk/codec.ts';
+import type { CacheKey } from '../sdk/key.ts';
 import {
-	buildCacheRevisionId,
-	buildItemCacheKeyId,
-	buildQueryCacheIndexKeyId,
-	buildQueryCacheIndexKeysIds,
-	buildQueryCacheKeyId,
-	type CacheRevisionId,
-	type ItemCacheKey,
-	type ItemCacheKeyPrefix,
-	type QueryCacheIndexKey,
-	type QueryCacheKey,
-	type QueryCacheKeyPrefix,
-} from './key.ts';
+	decodeItemEntry,
+	decodeQueryEntry,
+	type QueryMetadata,
+	encodeItemEntry,
+	encodeQueryEntry,
+} from './entry-format.ts';
+import { assertValidRefType, type ItemRef } from './item.ts';
+import { CacheKeys } from './key.ts';
 import { logger } from './logger.ts';
-import { DEFAULT_NAMESPACE, DEFAULT_REVISION, DEFAULT_TTL_MS } from './options.ts';
-import type { QueryTag, QueryTagWithArgs, QueryTagWithData, QueryTagWithIndexes } from './query.ts';
+import { DEFAULT_TTL_MS } from './options.ts';
+import type { QueryTagWithArgs, QueryTagWithData, QueryTagWithIndexes } from './query.ts';
+import { assertValidTtl } from './ttl.ts';
 import { alignItemsWithRefs, arrayIsComplete, toArray } from './utils.ts';
+
+declare const crypto: { randomUUID(): string };
 
 export interface CacheStoreOptions<Item> {
 	name: string;
@@ -30,17 +30,31 @@ export interface CacheStoreOptions<Item> {
 	getRef?: (source: Item) => ItemRef;
 }
 
-type QueryMetadata = { refs: Array<null | string>; isList: boolean };
+type QueryLookup = { cached: { data: unknown } | null; tokens: string[] | null };
+
+const MAX_RESOLVE_MS = 60_000;
+
+const corrupt = Symbol('corrupt');
+
+type StoreValues<Item> = { item: Item; query: QueryMetadata; token: string };
+
+const queryCodec: CacheCodec<QueryMetadata> = {
+	decode: decodeQueryEntry,
+	encode: encodeQueryEntry,
+};
+
+const tokenCodec: CacheCodec<string> = {
+	decode: (value) => value,
+	encode: (value) => value,
+};
 
 export class CacheStore<Item> {
-	protected readonly name: string;
-	protected readonly namespace: string;
-	protected readonly revision: string;
+	readonly keys: CacheKeys;
 
 	protected readonly client: CacheClient;
-	protected readonly itemCacheArgs: CacheClientArgs<Item>;
-	protected readonly queryCacheArgs: CacheClientArgs<QueryMetadata>;
-
+	protected readonly ttlMs: number;
+	protected readonly codecs: CacheCodecs<StoreValues<Item>>;
+	protected readonly itemDecoders: CacheDecoders<{ item: Item | typeof corrupt }>;
 	protected readonly getRef?: (source: Item) => ItemRef;
 
 	constructor({
@@ -53,34 +67,53 @@ export class CacheStore<Item> {
 		serialize,
 		getRef,
 	}: CacheStoreOptions<Item>) {
-		if (ttlMs != null && (!Number.isFinite(ttlMs) || ttlMs <= 0)) {
-			throw new Error(
-				`Invalid ttlMs for cache "${name}": ${ttlMs}. Expected a positive number of milliseconds.`,
-			);
-		}
-		this.name = name;
-		this.namespace = namespace ?? DEFAULT_NAMESPACE;
-		this.revision = revision?.toString() ?? DEFAULT_REVISION;
+		assertValidTtl(ttlMs, `cache "${name}"`);
+		this.keys = new CacheKeys({ name, namespace, revision });
 		this.client = client;
 		this.getRef = getRef;
-		this.itemCacheArgs = {
-			ttlMs: ttlMs ?? DEFAULT_TTL_MS,
-			parse: (value: string) => parseItemSafely(value, parse),
-			serialize: (item: Item) => serialize(item),
+		this.ttlMs = ttlMs ?? DEFAULT_TTL_MS;
+		this.codecs = {
+			item: {
+				decode: (value) => decodeItemEntry(value, parse),
+				encode: (item) => encodeItemEntry(item, serialize),
+			},
+			query: queryCodec,
+			token: tokenCodec,
 		};
-		this.queryCacheArgs = {
-			ttlMs: ttlMs ?? DEFAULT_TTL_MS,
-			parse: (value: string) => parseQueryMetadataSafely(value),
-			serialize: (meta: QueryMetadata) => JSON.stringify(meta),
+		this.itemDecoders = {
+			item: { decode: (value) => decodeItemEntry(value, parse) ?? corrupt },
 		};
 	}
 
-	protected loadAndParse = async (refs: ReadonlyArray<ItemRef>): Promise<Array<Item | null>> => {
-		const keys = refs.map((ref) => this.getItemKeyByRef(ref));
-		return await this.client.getPartialItems(keys, this.itemCacheArgs);
+	protected loadItems = async (refs: ReadonlyArray<ItemRef>): Promise<Array<Item | null>> => {
+		const keys = refs.map((ref) => this.keys.item(ref));
+		const values = await this.client.get(keys, this.itemDecoders);
+		const corruptKeys: CacheKey[] = [];
+		const items = values.map((value, idx) => {
+			if (value === corrupt) {
+				corruptKeys.push(keys[idx]);
+				return null;
+			}
+			return value;
+		});
+		await this.deleteCorruptItems(corruptKeys);
+		return items;
 	};
 
-	protected loader = new DataLoader<ItemRef, Item | null>(this.loadAndParse, {
+	protected async deleteCorruptItems(keys: CacheKey[]) {
+		if (keys.length === 0) {
+			return;
+		}
+		await this.client.del(keys).catch((err) => {
+			logger.warn({
+				type: 'parse-item',
+				message: 'Failed to delete items that could not be parsed',
+				error: err,
+			});
+		});
+	}
+
+	protected loader = new DataLoader<ItemRef, Item | null>(this.loadItems, {
 		cache: false,
 	});
 
@@ -101,111 +134,122 @@ export class CacheStore<Item> {
 	}
 
 	async save(item: Item | Item[]) {
-		const values = toArray(item);
-		const entries: Array<[ItemCacheKey, Item]> = values.map((item) => [
-			this.getItemKey(item),
-			item,
-		]);
-		return await this.client.saveItems(entries, this.itemCacheArgs);
+		return await this.client.save(this.getItemEntries(item), this.codecs, { ttlMs: this.ttlMs });
 	}
 
 	async saveIfNotExists(item: Item | Item[]) {
-		const values = toArray(item);
-		const entries: Array<[ItemCacheKey, Item]> = values.map((item) => [
-			this.getItemKey(item),
-			item,
-		]);
-		return await this.client.saveItems(entries, this.itemCacheArgs, {
+		return await this.client.save(this.getItemEntries(item), this.codecs, {
+			ttlMs: this.ttlMs,
 			disableOverwrite: true,
 		});
 	}
 
-	async saveWithDiff(item: Item | Item[]): Promise<Array<Item | null>> {
-		const values = toArray(item);
-		const entries: Array<[ItemCacheKey, Item]> = values.map((item) => [
-			this.getItemKey(item),
-			item,
-		]);
-		return await this.client.saveItemsWithDiff(entries, this.itemCacheArgs);
+	async saveWithPrevious(item: Item | Item[]): Promise<Array<Item | null>> {
+		return await this.client.saveWithPrevious(this.getItemEntries(item), this.codecs, {
+			ttlMs: this.ttlMs,
+		});
+	}
+
+	protected getItemEntries(item: Item | Item[]) {
+		return toArray(item).map((value) => ({
+			...this.keys.item(this.getRefWithFallback(value)),
+			value,
+		}));
 	}
 
 	async delete(ref: ItemRef | ItemRef[]) {
-		const refs = toArray(ref);
-		const keys = refs.map((r) => this.getItemKeyByRef(r));
-		await this.client.deleteItems(keys, this.itemCacheArgs);
+		await this.client.softDel(this.getItemKeysByRef(ref), { ttlMs: MAX_RESOLVE_MS });
 	}
 
-	async deleteWithDiff(ref: ItemRef | ItemRef[]): Promise<Array<Item | null>> {
-		const refs = toArray(ref);
-		const keys = refs.map((r) => this.getItemKeyByRef(r));
-		return await this.client.deleteItemsWithDiff(keys, this.itemCacheArgs);
+	async deleteWithPrevious(ref: ItemRef | ItemRef[]): Promise<Array<Item | null>> {
+		return await this.client.softDelWithPrevious(this.getItemKeysByRef(ref), this.codecs, {
+			ttlMs: MAX_RESOLVE_MS,
+		});
 	}
 
-	async getQuery(query: QueryTagWithArgs): Promise<{ query: unknown } | null> {
-		const queryKey = this.getQueryKey(query);
-		const meta = await this.client.getQuery(queryKey, this.queryCacheArgs);
+	protected getItemKeysByRef(ref: ItemRef | ItemRef[]) {
+		return toArray(ref).map((r) => this.keys.item(r));
+	}
 
-		if (meta == null) {
-			return null;
+	async getQuery(query: QueryTagWithArgs, ttlMs?: number): Promise<QueryLookup> {
+		const tokenKeys = this.keys.tokens(query);
+		const [metadata, ...tokens] = await this.client.get(
+			[this.keys.query(query), ...tokenKeys],
+			this.codecs,
+		);
+		if (metadata != null && tokensMatch(metadata.tokens, tokens)) {
+			const cached = await this.getQueryData(metadata);
+			if (cached != null) {
+				return { cached, tokens: null };
+			}
 		}
+		return { cached: null, tokens: await this.ensureQueryTokens(tokenKeys, tokens, ttlMs) };
+	}
 
-		const isList = meta.isList;
-		const nullableRefs = meta.refs;
-		const refs = nullableRefs.filter((ref) => ref != null);
-		const items = await this.getMany(refs);
-
+	protected async getQueryData(
+		meta: QueryMetadata,
+	): Promise<{ data: Item | null | Array<Item | null> } | null> {
+		const items = await this.getMany(meta.refs.filter((ref) => ref != null));
 		if (items == null) {
 			return null;
 		}
-
-		const aligned = alignItemsWithRefs(nullableRefs, items);
-		const result = isList ? aligned : (aligned.at(0) ?? null);
-
-		return { query: result };
+		const aligned = alignItemsWithRefs(meta.refs, items);
+		return { data: meta.isList ? aligned : (aligned.at(0) ?? null) };
 	}
 
-	async saveQuery(
-		query: QueryTagWithData<Item>,
-		replaceExistingItems = false,
+	protected async ensureQueryTokens(
+		keys: Array<CacheKey<'token'>>,
+		tokens: Array<string | null>,
 		ttlMs?: number,
-	): Promise<void> {
-		const data = query.data;
-		const queryKey = this.getQueryKey(query);
-		const queryIndexes = this.getQueryIndexes(query, true);
+	): Promise<string[] | null> {
+		const missingKeys = keys.filter((_, i) => tokens[i] == null);
+		if (missingKeys.length === 0) {
+			return tokens as string[];
+		}
+		await this.client.save(
+			missingKeys.map((key) => ({ ...key, value: crypto.randomUUID() })),
+			this.codecs,
+			{ ttlMs: this.getTokenTtl(ttlMs), disableOverwrite: true },
+		);
+		const created = await this.client.get(missingKeys, this.codecs);
+		const complete: string[] = [];
+		let createdIndex = 0;
+		for (const token of tokens) {
+			const value = token ?? created[createdIndex++];
+			if (value == null) {
+				return null;
+			}
+			complete.push(value);
+		}
+		return complete;
+	}
 
+	async saveQuery(query: QueryTagWithData<Item>, tokens: string[], ttlMs?: number): Promise<void> {
+		const data = query.data;
+		const queryKey = this.keys.query(query);
 		const isList = Array.isArray(data);
 		const nullableItems = isList ? data : [data];
 		const items = nullableItems.filter((item) => item != null);
-
-		if (items.length > 0) {
-			if (replaceExistingItems) {
-				await this.save(items);
-			} else {
-				await this.saveIfNotExists(items);
-			}
-		}
-
-		const encodedRefs = nullableItems.map((item) => {
-			if (item == null) {
-				return null;
-			}
-			return this.getRefWithFallback(item).toString();
-		});
-
-		const metadata = {
-			refs: encodedRefs,
-			isList,
-		};
-
-		return await this.client.saveQuery(queryKey, queryIndexes, metadata, {
-			...this.queryCacheArgs,
-			ttlMs: ttlMs ?? this.queryCacheArgs.ttlMs,
-		});
+		await this.saveIfNotExists(items);
+		const refs = nullableItems.map((item) =>
+			item != null ? this.getRefWithFallback(item).toString() : null,
+		);
+		await Promise.all([
+			this.client.save([{ ...queryKey, value: { refs, isList, tokens } }], this.codecs, {
+				ttlMs: ttlMs ?? this.ttlMs,
+			}),
+			this.client.extend(this.keys.tokens(query), {
+				ttlMs: this.getTokenTtl(ttlMs),
+			}),
+		]);
 	}
 
-	deleteQueries(query: QueryTagWithIndexes): Promise<void> {
-		const queryIndexes = this.getQueryIndexes(query);
-		return this.client.deleteQueries(queryIndexes, this.queryCacheArgs);
+	async deleteQueries(query: QueryTagWithIndexes): Promise<void> {
+		await this.client.del(this.keys.invalidatedTokens(query));
+	}
+
+	protected getTokenTtl(ttlMs = this.ttlMs) {
+		return ttlMs + MAX_RESOLVE_MS;
 	}
 
 	getRefWithFallback(root: Item): ItemRef {
@@ -221,87 +265,8 @@ export class CacheStore<Item> {
 		}
 		throw new Error('Object does not have id. Define "getRef" function in cache options');
 	}
-
-	getItemKey(item: Item): ItemCacheKey {
-		const ref = this.getRefWithFallback(item);
-		return this.getItemKeyByRef(ref);
-	}
-
-	getItemKeyByRef(ref: ItemRef): ItemCacheKey {
-		const prefix: ItemCacheKeyPrefix = `${this.namespace}:{${this.name}:item:${buildCacheRevisionId(this.revision)}}`;
-		const keyId = buildItemCacheKeyId(ref.toString());
-		return `${prefix}:${keyId}`;
-	}
-
-	getQueryKey(query: QueryTagWithArgs): QueryCacheKey {
-		const prefix = this.getQueryKeyPrefix(query);
-		return `${prefix}:${buildQueryCacheKeyId(query.args)}`;
-	}
-
-	getQueryIndexes(query: QueryTagWithIndexes, ensureCatchAll = false): QueryCacheIndexKey[] {
-		const prefix = this.getQueryKeyPrefix(query);
-		const keyIndexes = buildQueryCacheIndexKeysIds(query.indexes);
-		if (ensureCatchAll && query.indexes.length > 0) {
-			keyIndexes.push(buildQueryCacheIndexKeyId());
-		}
-		return keyIndexes.map((keyIndex) => `${prefix}:${keyIndex}` as const);
-	}
-
-	getQueryKeyPrefix(query: QueryTag): QueryCacheKeyPrefix {
-		return `${this.namespace}:{${this.name}:query:${query.name}:${this.getQueryKeyRevision(query)}}`;
-	}
-
-	getQueryKeyRevision(query: QueryTag): CacheRevisionId {
-		const combinedRevision = `${this.revision}_${query.revision?.toString() ?? DEFAULT_REVISION}`;
-		return buildCacheRevisionId(combinedRevision);
-	}
 }
 
-function parseItemSafely<T>(value: string, parseItem: (value: string) => T): T | null {
-	try {
-		return parseItem(value);
-	} catch (err) {
-		logger.warn({
-			type: 'parse-item',
-			message: 'Failed to parse item, returning null',
-			error: err,
-		});
-		return null;
-	}
-}
-
-function parseQueryMetadataSafely(value: string): QueryMetadata | null {
-	let parsed: unknown;
-	try {
-		parsed = JSON.parse(value);
-	} catch (err) {
-		logger.warn({
-			type: 'parse-query-metadata',
-			message: 'Failed to parse query metadata, treating as cache miss',
-			error: err,
-		});
-		return null;
-	}
-	if (!isValidQueryMetadata(parsed)) {
-		logger.warn({
-			type: 'parse-query-metadata',
-			message: 'Query metadata has invalid shape, treating as cache miss',
-		});
-		return null;
-	}
-	return parsed;
-}
-
-function isValidQueryMetadata(value: unknown): value is QueryMetadata {
-	if (value == null || typeof value !== 'object') {
-		return false;
-	}
-	const candidate = value as { refs?: unknown; isList?: unknown };
-	if (!Array.isArray(candidate.refs)) {
-		return false;
-	}
-	if (typeof candidate.isList !== 'boolean') {
-		return false;
-	}
-	return candidate.refs.every((ref) => ref === null || typeof ref === 'string');
+function tokensMatch(saved: string[], current: Array<string | null>) {
+	return saved.length === current.length && saved.every((token, i) => token === current[i]);
 }

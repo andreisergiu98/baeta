@@ -30,83 +30,54 @@ function defineAction<T extends string, Req, Res>(
 	};
 }
 
-const getPartialItemsAction = defineAction(
-	'getPartialItems',
+const getAction = defineAction(
+	'get',
 	z.object({
 		keys: z.array(z.string()),
 	}),
 	z.array(z.string().nullable()),
 );
 
-const saveItemsAction = defineAction(
-	'saveItems',
+const saveAction = defineAction(
+	'save',
 	z.object({
-		items: z.array(z.tuple([z.string(), z.string()])),
+		entries: z.array(z.object({ key: z.string(), value: z.string() })),
 		expiresAt: z.number(),
 		disableOverwrite: z.boolean(),
 	}),
 	z.void().optional(),
 );
 
-const saveItemsWithDiffAction = defineAction(
-	'saveItemsWithDiff',
+const saveWithPreviousAction = defineAction(
+	'saveWithPrevious',
 	z.object({
-		items: z.array(z.tuple([z.string(), z.string()])),
+		entries: z.array(z.object({ key: z.string(), value: z.string() })),
 		expiresAt: z.number(),
 	}),
 	z.array(z.string().nullable()),
 );
 
-const deleteItemsAction = defineAction(
-	'deleteItems',
+const delAction = defineAction(
+	'del',
 	z.object({
 		keys: z.array(z.string()),
 	}),
 	z.void().optional(),
 );
 
-const deleteItemsWithDiffAction = defineAction(
-	'deleteItemsWithDiff',
+const extendAction = defineAction(
+	'extend',
 	z.object({
 		keys: z.array(z.string()),
-	}),
-	z.array(z.string().nullable()),
-);
-
-const getQueryAction = defineAction(
-	'getQuery',
-	z.object({
-		key: z.string(),
-	}),
-	z.string().nullable(),
-);
-
-const saveQueryAction = defineAction(
-	'saveQuery',
-	z.object({
-		key: z.string(),
-		indexes: z.array(z.string()),
-		metadata: z.string(),
 		expiresAt: z.number(),
-	}),
-	z.void().optional(),
-);
-
-const deleteQueriesAction = defineAction(
-	'deleteQueries',
-	z.object({
-		indexes: z.array(z.string()),
 	}),
 	z.void().optional(),
 );
 
 export const actions = [
-	getPartialItemsAction,
-	saveItemsAction,
-	saveItemsWithDiffAction,
-	deleteItemsAction,
-	deleteItemsWithDiffAction,
-	getQueryAction,
-	saveQueryAction,
-	deleteQueriesAction,
+	getAction,
+	saveAction,
+	saveWithPreviousAction,
+	delAction,
+	extendAction,
 ] as const;

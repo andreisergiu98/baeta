@@ -1,4 +1,4 @@
-import type { CacheClient } from './client.ts';
+import type { CacheClient } from '../sdk/client.ts';
 import type { QueryDefinitionMap, QueryMethod, QueryMethodMap } from './define-query.ts';
 import type { ItemRef, RefCompatibleItem } from './item.ts';
 import { logger } from './logger.ts';
@@ -56,7 +56,7 @@ export function createCache<Item>(
 	client: CacheClient,
 	options: CacheOptions<Item> & OptionalGetRef<Item>,
 ): CreateCacheFactory<Item> {
-	const storeClient = new CacheStore<Item>({
+	const store = new CacheStore<Item>({
 		client,
 		name: options.name,
 		parse: options.parse,
@@ -69,7 +69,7 @@ export function createCache<Item>(
 	return {
 		build: () =>
 			createCacheMethods(
-				storeClient,
+				store,
 				{
 					onUpdateHook: options.onUpdate,
 					onInsertHook: options.onInsert,
@@ -83,14 +83,14 @@ export function createCache<Item>(
 			),
 		withQueries: (definitions) => {
 			return {
-				build: () => createCacheMethodsWithQueries(storeClient, options, definitions),
+				build: () => createCacheMethodsWithQueries(store, options, definitions),
 			};
 		},
 	};
 }
 
 function createCacheMethods<Item>(
-	storeClient: CacheStore<Item>,
+	store: CacheStore<Item>,
 	itemHooks: {
 		onUpdateHook?: (item: Item[]) => void | Promise<void>;
 		onInsertHook?: (item: Item[]) => void | Promise<void>;
@@ -103,16 +103,16 @@ function createCacheMethods<Item>(
 	},
 ): Cache<Item> | Omit<CacheWithQueries<Item, any>, 'queries' | 'deleteQueries'> {
 	return {
-		get: (ref) => storeClient.get(ref),
-		getMany: (refs) => storeClient.getMany(refs),
-		getPartial: (refs) => storeClient.getPartial(refs),
+		get: (ref) => store.get(ref),
+		getMany: (refs) => store.getMany(refs),
+		getPartial: (refs) => store.getPartial(refs),
 		update: async (item, options) => {
 			if (queryHooks.onUpdateHooks.length === 0) {
-				await storeClient.save(item);
+				await store.save(item);
 				await fireHook(itemHooks.onUpdateHook, toArray(item), options);
 			} else {
 				const items = toArray(item);
-				const previous = await storeClient.saveWithDiff(items);
+				const previous = await store.saveWithPrevious(items);
 				const pairs = zip(items, previous, (next, previous) => ({ next, previous }));
 				await Promise.all([
 					fireHook(itemHooks.onUpdateHook, items, options),
@@ -121,7 +121,7 @@ function createCacheMethods<Item>(
 			}
 		},
 		insert: async (item, options) => {
-			await storeClient.save(item);
+			await store.save(item);
 			if (queryHooks.onInsertHooks.length === 0) {
 				await fireHook(itemHooks.onInsertHook, toArray(item), options);
 			} else {
@@ -134,12 +134,11 @@ function createCacheMethods<Item>(
 		},
 		delete: async (ref, options) => {
 			if (queryHooks.onDeleteHooks.length === 0) {
-				await storeClient.delete(ref);
+				await store.delete(ref);
 				await fireHook(itemHooks.onDeleteHook, toArray(ref), options);
 			} else {
 				const refs = toArray(ref);
-				const previous = await storeClient.deleteWithDiff(refs);
-				await storeClient.delete(refs);
+				const previous = await store.deleteWithPrevious(refs);
 				const pairs = zip(refs, previous, (ref, previous) => ({ ref, previous }));
 				await Promise.all([
 					fireHook(itemHooks.onDeleteHook, refs, options),
@@ -151,17 +150,17 @@ function createCacheMethods<Item>(
 }
 
 function createCacheMethodsWithQueries<Item, QueryDefinitions extends QueryDefinitionMap<Item>>(
-	storeClient: CacheStore<Item>,
+	store: CacheStore<Item>,
 	options: CacheOptions<Item> & OptionalGetRef<Item>,
 	definitions: QueryDefinitions,
 ): CacheWithQueries<Item, QueryDefinitions> {
 	const { queries, queryTags, onUpdateHooks, onInsertHooks, onDeleteHooks } = createQueriesAndHooks<
 		Item,
 		QueryDefinitions
-	>(definitions, storeClient);
+	>(definitions, store);
 	return {
 		...createCacheMethods(
-			storeClient,
+			store,
 			{
 				onUpdateHook: options.onUpdate,
 				onInsertHook: options.onInsert,
@@ -171,7 +170,7 @@ function createCacheMethodsWithQueries<Item, QueryDefinitions extends QueryDefin
 		),
 		deleteQueries: async () => {
 			const promises = queryTags.map((tag) =>
-				storeClient.deleteQueries({
+				store.deleteQueries({
 					...tag,
 					indexes: [],
 				}),

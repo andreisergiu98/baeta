@@ -74,7 +74,7 @@
     "@baeta/tests-cache-clients": "workspace:^",
     "@baeta/tsconfig": "workspace:^",
     "@cloudflare/workers-types": "^5.20261217.1",
-    "miniflare": "^5.20261216.0",
+    "miniflare": "^5.20261217.1",
     "typescript": "catalog:dev"
   },
   "peerDependencies": {

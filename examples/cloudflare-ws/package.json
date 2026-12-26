@@ -34,9 +34,9 @@
   "dependencies": {
     "@baeta/core": "workspace:^",
     "@baeta/subscriptions-cloudflare": "workspace:^",
-    "@hono/graphql-server": "^0.7.1",
+    "@hono/graphql-server": "^0.7.3",
     "graphql": "catalog:legacy",
-    "hono": "^5.0.3"
+    "hono": "^5.0.5"
   },
   "devDependencies": {
     "@baeta/cli": "workspace:^",
@@ -44,8 +44,8 @@
     "@baeta/tsconfig": "workspace:^",
     "@cloudflare/workers-types": "^5.20261217.1",
     "@types/node": "catalog:dev",
-    "miniflare": "^5.20261216.0",
+    "miniflare": "^5.20261217.1",
     "typescript": "catalog:dev",
-    "wrangler": "^4.176.0"
+    "wrangler": "^4.177.0"
   }
 }

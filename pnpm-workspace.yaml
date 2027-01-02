@@ -13,21 +13,21 @@ catalogs:
     graphql-ws: ^6.5.0
     typescript: ^7.1.2
   dev:
-    "@graphql-codegen/cli": ^8.0.0
+    "@graphql-codegen/cli": ^8.0.1
     "@graphql-codegen/client-preset": ^7.0.1
     "@prisma/adapter-better-sqlite3": ^7.10.1
     "@prisma/client": ^7.10.1
     "@prisma/client-runtime-utils": ^7.10.1
     "@types/node": ^22.20.8
     "@types/ws": ^8.18.2
-    graphql: ^17.1.0
+    graphql: ^17.2.0
     graphql-scalars: ^2.0.1
-    graphql-yoga: ^6.2.0
+    graphql-yoga: ^6.2.1
     prisma: ^7.10.1
     typescript: 7.1.2
     ws: ^8.23.4
   legacy:
-    graphql: ^16.15.0
+    graphql: ^16.16.0
     typescript: ^6.0.3
   peer:
     graphql: ^16.6.0 || ^17.0.0

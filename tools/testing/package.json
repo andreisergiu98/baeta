@@ -42,7 +42,7 @@
     "@baeta/tsconfig": "workspace:^",
     "@types/node": "catalog:dev",
     "@types/sinon": "^22.0.2",
-    "ava": "^8.6.0",
+    "ava": "^8.6.1",
     "sinon": "^22.1.0",
     "typescript": "catalog:dev"
   }
